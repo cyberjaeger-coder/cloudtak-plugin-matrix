@@ -1,0 +1,10 @@
+{
+    "schema": 1,
+    "name": "Team Chat",
+    "chatUrl": "https://element.example.org/",
+    "allow": ["microphone", "clipboard-write", "fullscreen"],
+    "window": true,
+    "copyPosition": true,
+    "language": "auto",
+    "note": ""
+}

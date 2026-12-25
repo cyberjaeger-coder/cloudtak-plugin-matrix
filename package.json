@@ -1,0 +1,37 @@
+{
+    "name": "cloudtak-plugin-matrix-chat",
+    "version": "0.2.1",
+    "private": true,
+    "type": "module",
+    "description": "Matrix chat (Element or another web client) next to the map in CloudTAK, set up with a configuration file",
+    "homepage": "https://github.com/cyberjaeger-coder/cloudtak-plugin-matrix",
+    "license": "UNLICENSED",
+    "main": "index.ts",
+    "scripts": {
+        "lint": "eslint .",
+        "check": "vue-tsc --noEmit",
+        "test": "node --experimental-strip-types --test test/*.test.mjs",
+        "build": "node --experimental-strip-types scripts/embed-config.mjs && cloudtak-plugin build",
+        "upload": "cloudtak-plugin upload",
+        "build:site": "PLUGIN_CONFIG=${PLUGIN_CONFIG:-configs/example.json} npm run build",
+        "test:site": "EXPECT_EMBEDDED=${PLUGIN_CONFIG:-configs/example.json} npm test"
+    },
+    "devDependencies": {
+        "@eslint/js": "^10.0.1",
+        "@tak-ps/plugin": "^0.1.0",
+        "@tak-ps/vue-tabler": "^6.0.0",
+        "@typescript-eslint/eslint-plugin": "^8.52.0",
+        "@typescript-eslint/parser": "^8.52.0",
+        "eslint": "^10.0.1",
+        "globals": "^17.3.0",
+        "jsdom": "^31.3.0",
+        "typescript": "^6.0.2",
+        "typescript-eslint": "^8.52.0",
+        "vue": "^3.5.26",
+        "vue-router": "^5.5.1",
+        "vue-tsc": "^3.2.2"
+    },
+    "dependencies": {
+        "@tak-ps/cloudtak": "14.2.0"
+    }
+}

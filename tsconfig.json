@@ -1,0 +1,9 @@
+{
+    "extends": "@tak-ps/plugin/tsconfig.json",
+    "compilerOptions": {
+        "allowImportingTsExtensions": true,
+        "noEmit": true
+    },
+    "include": ["**/*.ts", "**/*.vue"],
+    "exclude": ["node_modules", "dist"]
+}

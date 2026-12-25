@@ -1,0 +1,388 @@
+// Loads the BUILT bundle the way CloudTAK does: shared modules come from
+// globalThis.__CLOUDTAK__, the plugin talks only to the PluginAPI it is given.
+// Run `npm run build` first. With EXPECT_EMBEDDED=<file> the bundle is expected
+// to carry that configuration (a site build); otherwise it must carry none.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import process from 'node:process';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { JSDOM } from 'jsdom';
+
+const EMBEDDED = process.env.EXPECT_EMBEDDED ? JSON.parse(fs.readFileSync(process.env.EXPECT_EMBEDDED, 'utf8')) : null;
+const SAMPLE = fs.readFileSync('configs/example.json', 'utf8');
+
+const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'https://map.example.org/' });
+for (const key of ['window', 'document', 'history', 'location', 'Element', 'HTMLElement', 'SVGElement', 'Node', 'Event', 'MutationObserver', 'getComputedStyle', 'localStorage', 'Blob', 'File']) {
+    Object.defineProperty(globalThis, key, { value: dom.window[key], configurable: true, writable: true });
+}
+let clipboard = '';
+Object.defineProperty(globalThis, 'navigator', {
+    value: { language: 'en-GB', userAgent: 'node', clipboard: { writeText: async (text) => { clipboard = text; } } },
+    configurable: true
+});
+const downloads = [];
+URL.createObjectURL = (blob) => { downloads.push(blob); return 'blob:test'; };
+URL.revokeObjectURL = () => {};
+
+const Vue = await import('vue');
+const VueRouter = await import('vue-router');
+globalThis.__CLOUDTAK__ = { 'vue': Vue, 'vue-router': VueRouter };
+
+const code = fs.readFileSync('dist/index.js', 'utf8');
+let generation = 0;
+
+/** A fresh copy of the plugin (and its module state), like a fresh page load */
+async function fresh() {
+    localStorage.clear();
+    document.body.innerHTML = '<div id="panel"></div><div id="float"></div><div id="bar"></div>';
+    const file = `dist/.test-${process.pid}-${generation++}.mjs`;
+    fs.writeFileSync(file, code);
+    try {
+        return (await import(`../${file}`)).default;
+    } finally {
+        fs.unlinkSync(file);
+    }
+}
+
+function fakeApi({ settings } = {}) {
+    const calls = { routes: [], menu: new Map(), bar: new Map(), floats: new Map(), menuAdds: 0 };
+    const api = {
+        calls,
+        routes: { add: (route, parent) => calls.routes.push({ route, parent }) },
+        menu: { add: (item) => { calls.menuAdds++; calls.menu.set(item.key, item); }, remove: (key) => calls.menu.delete(key) },
+        bottomBar: { add: (item) => calls.bar.set(item.key, item), remove: (key) => calls.bar.delete(key) },
+        float: {
+            add: (opts) => { calls.floats.set(opts.uid, opts); return opts; },
+            remove: (uid) => calls.floats.delete(uid),
+            has: (uid) => calls.floats.has(uid)
+        },
+        map: { getCenter: () => ({ lat: 50.0614321, lng: 19.9365812 }) }
+    };
+    if (settings) api.settings = settings;
+    return api;
+}
+
+/** CloudTAK 14.7+ per-plugin settings: everyone reads, only admins write */
+function serverSettings({ admin, initial } = {}) {
+    const data = new Map(initial ? [['config', initial]] : []);
+    const refuse = () => Promise.reject(Object.assign(new Error('Forbidden'), { status: 403 }));
+    return {
+        data,
+        get: async (key) => data.get(key),
+        set: (key, value) => admin ? (data.set(key, value), Promise.resolve()) : refuse(),
+        delete: (key) => admin ? (data.delete(key), Promise.resolve()) : refuse()
+    };
+}
+
+function mount(component, selector, props) {
+    const router = VueRouter.createRouter({
+        history: VueRouter.createMemoryHistory(),
+        routes: [{ path: '/', component: { render: () => null } }]
+    });
+    const app = Vue.createApp(component, props);
+    app.use(router);
+    app.mount(document.querySelector(selector));
+    return app;
+}
+
+const tick = () => new Promise((resolve) => setTimeout(resolve, 15));
+const $ = (selector) => document.querySelector(selector);
+const menuLabel = (api) => [...api.calls.menu.values()][0]?.label;
+
+async function start(options) {
+    const Plugin = await fresh();
+    const api = fakeApi(options);
+    const plugin = await Plugin.install({}, api);
+    await plugin.enable();
+    const panel = mount(api.calls.routes[0].route.component, '#panel');
+    await tick();
+    return { api, plugin, panel };
+}
+
+async function upload(text, name = 'config.json') {
+    const input = $('#panel input[type=file]');
+    Object.defineProperty(input, 'files', { value: [new File([text], name, { type: 'application/json' })], configurable: true });
+    input.dispatchEvent(new Event('change'));
+    await tick();
+}
+
+test('archive holds exactly manifest.json and index.js, and the manifest passes CloudTAK 14.2.0 limits', () => {
+    const archive = fs.readdirSync('dist').find((name) => name.endsWith('.tar.gz'));
+    assert.ok(archive, 'bundle archive exists');
+
+    const names = execFileSync('tar', ['-tzf', `dist/${archive}`]).toString().trim().split('\n').map((n) => n.replace(/^\.\//, '')).sort();
+    assert.deepEqual(names, ['index.js', 'manifest.json']);
+
+    const manifest = JSON.parse(execFileSync('tar', ['-xzOf', `dist/${archive}`, 'manifest.json']).toString());
+    const index = execFileSync('tar', ['-xzOf', `dist/${archive}`, 'index.js']);
+    assert.equal(manifest.sha256, createHash('sha256').update(index).digest('hex'));
+    assert.equal(manifest.name, 'Matrix Chat');
+    assert.equal(manifest.api_version, 1);
+    assert.match(manifest.version, /^[a-zA-Z0-9][a-zA-Z0-9._+-]*$/);
+    assert.match(manifest.logo, /^data:image\/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/]+=*$/);
+});
+
+test('bundle takes only vue and vue-router from the host, makes no network calls of its own and never evaluates text as code', () => {
+    const wanted = new Set(Array.from(code.matchAll(/CloudTAK host does not provide ([^"]+)"/g), (m) => m[1]));
+    assert.deepEqual([...wanted].sort(), ['vue', 'vue-router']);
+    for (const banned of ['fetch(', 'XMLHttpRequest', 'WebSocket', 'eval(', 'new Function', 'innerHTML', 'document.write', 'importScripts']) {
+        assert.ok(!code.includes(banned), `bundle must not contain ${banned}`);
+    }
+});
+
+test('generic build carries no site: no address of any deployment is inside it', { skip: EMBEDDED !== null }, () => {
+        assert.ok(!/https:\/\/[a-z0-9.-]+\.[a-z]{2,}/i.test(code.replace(/http:\/\/www\.w3\.org\/\S+/g, '')), 'no hard-coded https address');
+});
+
+test('not configured: menu entry is generic, no window button, panel asks for a file and shows no frame', { skip: EMBEDDED !== null }, async () => {
+    const { api, plugin, panel } = await start();
+
+    assert.equal(menuLabel(api), 'Chat');
+    assert.equal(api.calls.bar.size, 0);
+    assert.equal($('#panel iframe'), null);
+    assert.match($('#panel [data-role=setup]').textContent, /kept in this browser only/);
+
+    plugin.openWindow();
+    assert.equal(api.calls.floats.size, 0, 'no window without a configuration');
+    panel.unmount();
+});
+
+test('upload on CloudTAK without server settings: confirm step, then kept in this browser and used at once', { skip: EMBEDDED !== null }, async () => {
+    const { api, panel } = await start();
+
+    await upload(SAMPLE);
+    assert.equal(localStorage.length, 0, 'nothing is stored before the person confirms');
+    assert.equal($('#panel iframe'), null);
+    assert.match($('#panel [data-role=address]').textContent, /^element\.example\.org$/);
+    assert.match($('#panel').textContent, /Continue only if you trust it/);
+
+    $('#panel [data-action=apply]').click();
+    await tick();
+
+    assert.equal(JSON.parse(localStorage.getItem('cloudtak-plugin-matrix-chat:config')).chatUrl, 'https://element.example.org/');
+    assert.equal(menuLabel(api), 'Team Chat', 'menu entry follows the configured name');
+    assert.equal(api.calls.bar.size, 1, 'window button appears');
+
+    const frame = $('#panel iframe');
+    assert.equal(frame.getAttribute('src'), 'https://element.example.org/');
+    assert.equal(frame.getAttribute('allow'), 'microphone; clipboard-write; fullscreen');
+    assert.ok(!frame.getAttribute('sandbox').includes('allow-top-navigation'));
+    assert.equal(frame.getAttribute('referrerpolicy'), 'no-referrer');
+    assert.equal($('#panel [data-role=host]').textContent, 'element.example.org', 'the address in use is always visible');
+    panel.unmount();
+});
+
+test('cancel at the confirm step changes nothing', { skip: EMBEDDED !== null }, async () => {
+    const { api, panel } = await start();
+    await upload(SAMPLE);
+    $('#panel [data-action=cancel]').click();
+    await tick();
+    assert.equal(localStorage.length, 0);
+    assert.equal(menuLabel(api), 'Chat');
+    assert.equal($('#panel iframe'), null);
+    panel.unmount();
+});
+
+test('bad files are refused with reasons and never reach storage or the frame', { skip: EMBEDDED !== null }, async () => {
+    const { panel } = await start();
+    const bad = {
+        'http address': JSON.stringify({ schema: 1, name: 'x', chatUrl: 'http://chat.example.org/' }),
+        'script address': JSON.stringify({ schema: 1, name: 'x', chatUrl: 'javascript:alert(1)' }),
+        'extra key': JSON.stringify({ schema: 1, name: 'x', chatUrl: 'https://chat.example.org/', token: 'abc' }),
+        'not json': '<html>',
+        'too large': ' '.repeat(20000)
+    };
+    for (const [label, text] of Object.entries(bad)) {
+        await upload(text);
+        assert.ok($('#panel [data-role=errors]').textContent.length > 10, `${label}: reason shown`);
+        assert.equal($('#panel [data-action=apply]'), null, `${label}: nothing to confirm`);
+        assert.equal(localStorage.length, 0, `${label}: nothing stored`);
+        assert.equal($('#panel iframe'), null, `${label}: no frame`);
+    }
+    panel.unmount();
+});
+
+test('a name with markup is shown as text, not as elements', { skip: EMBEDDED !== null }, async () => {
+    const { panel } = await start();
+    await upload(JSON.stringify({ schema: 1, name: '<img src=x onerror=alert(1)>', chatUrl: 'https://chat.example.org/' }));
+    assert.equal($('#panel img'), null);
+    assert.match($('#panel [data-role=summary]').textContent, /<img src=x onerror=alert\(1\)>/);
+    $('#panel [data-action=apply]').click();
+    await tick();
+    assert.equal($('#panel img'), null);
+    assert.equal($('#panel [data-role=title]').textContent, '<img src=x onerror=alert(1)>');
+    panel.unmount();
+});
+
+test('tampered browser storage is ignored on the next start', { skip: EMBEDDED !== null }, async () => {
+    const Plugin = await fresh();
+    localStorage.setItem('cloudtak-plugin-matrix-chat:config', JSON.stringify({ schema: 1, name: 'x', chatUrl: 'http://evil.example/' }));
+    const api = fakeApi();
+    const plugin = await Plugin.install({}, api);
+    await plugin.enable();
+    const panel = mount(api.calls.routes[0].route.component, '#panel');
+    await tick();
+    assert.equal(menuLabel(api), 'Chat');
+    assert.equal($('#panel iframe'), null);
+    panel.unmount();
+});
+
+test('download gives back the same file; remove returns to the setup screen', { skip: EMBEDDED !== null }, async () => {
+    const { api, panel } = await start();
+    await upload(SAMPLE);
+    $('#panel [data-action=apply]').click();
+    await tick();
+
+    $('#panel [data-action=settings]').click();
+    await tick();
+    assert.match($('#panel [data-role=source]').textContent, /This browser only/);
+
+    downloads.length = 0;
+    $('#panel [data-action=download]').click();
+    assert.equal(downloads.length, 1);
+    assert.deepEqual(JSON.parse(await downloads[0].text()), JSON.parse(SAMPLE));
+
+    $('#panel [data-action=remove]').click();
+    await tick();
+    assert.equal(localStorage.length, 0);
+    assert.equal(menuLabel(api), 'Chat');
+    assert.equal(api.calls.bar.size, 0);
+    assert.ok($('#panel [data-role=setup]'));
+    panel.unmount();
+});
+
+test('CloudTAK with server settings: an administrator upload goes to the server, not the browser', { skip: EMBEDDED !== null }, async () => {
+    const settings = serverSettings({ admin: true });
+    const { api, panel } = await start({ settings });
+
+    assert.match($('#panel [data-role=setup]').textContent, /System Administrator has to upload/);
+    await upload(SAMPLE);
+    $('#panel [data-action=apply]').click();
+    await tick();
+
+    assert.equal(settings.data.get('config').chatUrl, 'https://element.example.org/');
+    assert.equal(localStorage.length, 0);
+    assert.equal(menuLabel(api), 'Team Chat');
+    panel.unmount();
+});
+
+test('CloudTAK with server settings: a non-administrator is refused and nothing changes', { skip: EMBEDDED !== null }, async () => {
+    const settings = serverSettings({ admin: false });
+    const { api, panel } = await start({ settings });
+
+    await upload(SAMPLE);
+    $('#panel [data-action=apply]').click();
+    await tick();
+
+    assert.match($('#panel').textContent, /Only System Administrators can change/);
+    assert.equal(settings.data.size, 0);
+    assert.equal(localStorage.length, 0, 'no silent fallback to browser storage');
+    assert.equal(menuLabel(api), 'Chat');
+    assert.equal($('#panel iframe'), null);
+    panel.unmount();
+});
+
+test('server configuration is used by everyone and beats anything left in the browser; an invalid one is ignored', async () => {
+    let Plugin = await fresh();
+    localStorage.setItem('cloudtak-plugin-matrix-chat:config', JSON.stringify({ schema: 1, name: 'Local', chatUrl: 'https://local.example/' }));
+    let api = fakeApi({ settings: serverSettings({ admin: false, initial: { schema: 1, name: 'Server', chatUrl: 'https://server.example/' } }) });
+    let plugin = await Plugin.install({}, api);
+    await plugin.enable();
+    assert.equal(menuLabel(api), 'Server');
+
+    Plugin = await fresh();
+    api = fakeApi({ settings: serverSettings({ admin: false, initial: { schema: 1, name: 'Bad', chatUrl: 'http://server.example/' } }) });
+    plugin = await Plugin.install({}, api);
+    await plugin.enable();
+    assert.equal(menuLabel(api), EMBEDDED ? EMBEDDED.name : 'Chat');
+});
+
+test('site build: works with no setup, and the configuration cannot be replaced from the browser', { skip: EMBEDDED === null }, async () => {
+    const { api, panel } = await start();
+
+    assert.equal(menuLabel(api), EMBEDDED.name);
+    assert.equal(api.calls.bar.size, EMBEDDED.window ? 1 : 0);
+    assert.equal($('#panel iframe').getAttribute('src'), EMBEDDED.chatUrl);
+
+    $('#panel [data-action=settings]').click();
+    await tick();
+    assert.match($('#panel [data-role=source]').textContent, /Built into this plugin/);
+    assert.equal($('#panel [data-action=upload]'), null);
+    assert.equal($('#panel [data-action=remove]'), null);
+    assert.ok($('#panel [data-action=download]'));
+    panel.unmount();
+});
+
+test('site build ignores a configuration planted in browser storage', { skip: EMBEDDED === null }, async () => {
+    const Plugin = await fresh();
+    localStorage.setItem('cloudtak-plugin-matrix-chat:config', JSON.stringify({ schema: 1, name: 'Planted', chatUrl: 'https://evil.example/' }));
+    const api = fakeApi();
+    const plugin = await Plugin.install({}, api);
+    await plugin.enable();
+    assert.equal(menuLabel(api), EMBEDDED.name);
+});
+
+test('panel, floating window and toolbar work with a configuration in force', async () => {
+    const settings = serverSettings({ admin: true, initial: JSON.parse(SAMPLE) });
+    const { api, plugin, panel } = await start({ settings });
+
+    // Copy position
+    $('#panel button[title="Copy map centre position"]').click();
+    await tick();
+    assert.equal(clipboard, '50.06143, 19.93658');
+
+    // Reload replaces the frame element
+    const before = $('#panel iframe');
+    $('#panel button[title="Reload chat"]').click();
+    await tick();
+    assert.notEqual($('#panel iframe'), before);
+
+    // Move to window: one live frame only
+    $('#panel button[title="Move to a window over the map"]').click();
+    assert.equal(api.calls.floats.size, 1);
+    const pane = [...api.calls.floats.values()][0];
+    const float = mount(pane.component, '#float', pane.props);
+    await tick();
+    assert.ok($('#float iframe'));
+    assert.equal($('#panel iframe'), null);
+    float.unmount();
+    await tick();
+    assert.ok($('#panel iframe'));
+
+    // Bottom-bar button toggles the window
+    const bar = mount([...api.calls.bar.values()][0].component, '#bar');
+    await tick();
+    api.calls.floats.clear();
+    $('#bar button').click();
+    assert.equal(api.calls.floats.size, 1);
+    $('#bar button').click();
+    assert.equal(api.calls.floats.size, 0);
+    bar.unmount();
+
+    // enable/disable are repeatable and symmetric; routes are never touched again
+    plugin.openWindow();
+    await plugin.disable();
+    assert.equal(api.calls.menu.size + api.calls.bar.size + api.calls.floats.size, 0);
+    await plugin.disable();
+    await plugin.enable();
+    await plugin.enable();
+    assert.equal(api.calls.menu.size, 1);
+    assert.equal(api.calls.bar.size, 1);
+    assert.equal(api.calls.routes.length, 1);
+    panel.unmount();
+});
+
+test('features switched off in the file are not offered', async () => {
+    const config = { ...JSON.parse(SAMPLE), window: false, copyPosition: false, allow: [] };
+    const { api, plugin, panel } = await start({ settings: serverSettings({ admin: false, initial: config }) });
+
+    assert.equal(api.calls.bar.size, 0);
+    assert.equal($('#panel button[title="Copy map centre position"]'), null);
+    assert.equal($('#panel button[title="Move to a window over the map"]'), null);
+    assert.equal($('#panel iframe').getAttribute('allow'), '');
+    plugin.openWindow();
+    assert.equal(api.calls.floats.size, 0);
+    panel.unmount();
+});

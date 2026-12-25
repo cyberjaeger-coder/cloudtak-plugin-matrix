@@ -1,0 +1,90 @@
+# Matrix Chat for CloudTAK
+
+A [CloudTAK](https://github.com/dfpc-coe/CloudTAK) plugin that puts your
+organisation's Matrix chat next to the map: in the menu panel or in a movable
+window over the map. It shows your own Matrix web client (Element or a
+compatible one) in a frame, so rooms, end-to-end encryption and your login
+work exactly as they do in the browser. The plugin never sees messages, keys
+or passwords.
+
+One small configuration file tells the plugin which chat to show. Upload it in
+the plugin's settings page; download it from there to keep or pass on.
+
+Status: 0.2.0. Built and tested against a stand-in for CloudTAK;
+**not yet proven on a live CloudTAK server.** CloudTAK marks its plugin
+interface as beta.
+
+## What users get
+
+| Where | What |
+| --- | --- |
+| Main menu | An entry with the name from your configuration: the chat in the right-hand panel |
+| Bottom bar | A button that opens or closes the chat as a floating window |
+| Chat toolbar | Reload, open in a new tab, copy the map-centre position, move to window, help |
+| Settings (slider icon in the panel) | Current configuration, upload, download, remove |
+
+English and Polish; the language follows the browser unless the configuration fixes it.
+
+## Quick start
+
+1. Allow your chat to be framed by your CloudTAK: one header on the chat's web
+   server. See [docs/server-setup.md](docs/server-setup.md).
+2. Download `cloudtak-plugin-matrix-chat-<version>.tar.gz` from the releases
+   and compare it with `SHA256SUMS`.
+3. CloudTAK, as a System Administrator: **Admin > Plugins**, upload, enable.
+4. Each user: **Settings > Plugins**, turn on "Matrix Chat".
+5. Write a configuration file (copy [configs/example.json](configs/example.json),
+   change the name and address), open the plugin, upload the file, confirm.
+
+## Where the configuration is kept
+
+| Your CloudTAK | Kept in | Who can change it |
+| --- | --- | --- |
+| 14.7 or newer | CloudTAK server, one for all users | System Administrators only |
+| 14.2 to 14.6 | Each user's browser | That user, after a confirmation that shows the address |
+| Any, with a site build | Inside the plugin file | Nobody; rebuild to change |
+
+A **site build** has a configuration compiled in, so users need no setup. Keep
+your own configuration file outside this repository:
+
+```sh
+PLUGIN_CONFIG=/path/to/your-config.json npm run build
+```
+
+The file format is described in [docs/configuration.md](docs/configuration.md).
+
+## Security
+
+- The chat address must be `https`, without credentials; anything else is refused.
+- Unknown settings in a file are refused, files are limited to 16 KB, and all
+  text from a file is shown as text only.
+- Nothing is saved until the person has seen and confirmed the address the
+  chat will load from; the address in use is always shown in the toolbar.
+- The frame is sandboxed so the chat site cannot redirect the CloudTAK tab, and
+  it gets only the browser features the configuration lists.
+- The plugin makes no network requests and stores no secrets.
+- Installs come from a lock file with install scripts turned off; releases carry checksums.
+
+Details, limits and how to report a problem: [SECURITY.md](SECURITY.md).
+
+## Build
+
+Node 24 (Node 22 also builds, with engine warnings).
+
+```sh
+npm ci
+npm run check && npm run lint
+npm run build && npm test                  # generic bundle
+npm run build:site && npm run test:site    # site build, example configuration
+```
+
+`npm test` loads the built bundle the way CloudTAK does and drives it through
+setup, upload, refusal and both storage places.
+
+## Limits
+
+- Chat and map sit side by side; apart from "copy position" they do not exchange data.
+- Element allows one active window per browser session; with the chat open in
+  another tab, one of the two steps aside.
+- A framed chat inside CloudTAK's phone apps is untested.
+- Sign-in happens in a normal tab, not in the frame.

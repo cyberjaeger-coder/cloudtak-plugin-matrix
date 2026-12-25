@@ -1,0 +1,109 @@
+name: Build plugin
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      # .npmrc sets ignore-scripts: no dependency runs code at install time
+      - name: Install from the lock file
+        id: install
+        run: |
+          set -o pipefail
+          npm ci --no-audit --no-fund 2>&1 | tee install.log
+
+      - name: Type check and lint
+        id: check
+        run: |
+          set -o pipefail
+          { npm run check && npm run lint; } 2>&1 | tee check.log
+
+      # Proves that compiling a configuration in works. The result is not published.
+      - name: Site build with the example configuration, and its tests
+        id: site
+        run: |
+          set -o pipefail
+          { npm run build:site && npm run test:site; } 2>&1 | tee site.log
+
+      - name: Generic build and its tests
+        id: generic
+        run: |
+          set -o pipefail
+          { npm run build && npm test; } 2>&1 | tee generic.log
+          git diff --exit-code lib/embedded.ts
+          mkdir -p out
+          cp dist/*.tar.gz out/
+          cp configs/example.json out/example-config.json
+          (cd out && sha256sum * > SHA256SUMS && cat SHA256SUMS)
+
+      - name: Publish the "latest" test pre-release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          sleep 3
+          gh release create latest out/* \
+            --prerelease --target "$GITHUB_SHA" \
+            --title "Latest test build" \
+            --notes "Built from $GITHUB_SHA. Upload a .tar.gz under Admin > Plugins in CloudTAK. Check the file against SHA256SUMS first."
+
+      - name: Publish the versioned release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          [ "v$VERSION" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME does not match package.json $VERSION"; exit 1; }
+          gh release create "$GITHUB_REF_NAME" out/* --verify-tag \
+            --title "Matrix Chat $VERSION" --notes-file CHANGELOG.md
+
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.generic.outcome == 'success'
+        with:
+          name: cloudtak-plugin-matrix-chat
+          path: out/*
+
+      # The outcome and the end of the logs go to a separate branch, so that a failed build can be
+      # read with a plain "git fetch" without opening the Actions page.
+      - name: Save the build report to the ci-logs branch
+        if: always() && github.ref == 'refs/heads/main'
+        run: |
+          mkdir report
+          {
+            echo "commit: $GITHUB_SHA"
+            echo "run: $GITHUB_RUN_ID"
+            echo "time: $(date -u +%FT%TZ)"
+            echo "install: ${{ steps.install.outcome }}"
+            echo "check: ${{ steps.check.outcome }}"
+            echo "site: ${{ steps.site.outcome }}"
+            echo "generic: ${{ steps.generic.outcome }}"
+            cat out/SHA256SUMS 2>/dev/null || true
+          } > report/status.txt
+          for f in install check site generic; do [ -f $f.log ] && tail -n 200 $f.log > report/$f-tail.log || true; done
+          cd report
+          git init -q -b ci-logs
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Build report for $GITHUB_SHA"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-logs
