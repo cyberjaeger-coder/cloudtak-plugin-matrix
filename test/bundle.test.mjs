@@ -131,6 +131,8 @@ test('archive holds exactly manifest.json and index.js, and the manifest passes 
     assert.equal(manifest.sha256, createHash('sha256').update(index).digest('hex'));
     assert.equal(manifest.name, 'Matrix Chat');
     assert.equal(manifest.api_version, 1);
+    assert.equal(manifest.license, 'AGPL-3.0-only');
+    assert.match(manifest.homepage, /^https:\/\//, 'CloudTAK shows this link: it is where the source is');
     assert.match(manifest.version, /^[a-zA-Z0-9][a-zA-Z0-9._+-]*$/);
     assert.match(manifest.logo, /^data:image\/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/]+=*$/);
 });

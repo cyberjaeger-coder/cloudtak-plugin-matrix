@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2
+
+- Licensed under AGPL-3.0-only. The chat-server module names its licence and source in its first line.
+
 ## 0.3.1
 
 - First run on a live CloudTAK (14.2.0, light theme): the panel and the window now carry their

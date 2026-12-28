@@ -139,4 +139,10 @@ test('the bundle is one self-contained file that reuses the page\'s React', () =
     const code = fs.readFileSync('dist/index.js', 'utf8');
     assert.ok(!/^import /m.test(code) && !/\bfetch\(|XMLHttpRequest|localStorage|document\.cookie/.test(code));
     assert.ok(code.length < 20000);
+
+    // AGPL: whoever is served the file can find its source
+    const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+    const first = code.split('\n')[0];
+    assert.ok(first.startsWith('/*!') && first.includes(pkg.license) && first.includes(pkg.homepage), first);
+    assert.equal(pkg.license, 'AGPL-3.0-only');
 });

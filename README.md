@@ -103,3 +103,17 @@ npm run check && npm run build && npm test
   another tab, one of the two steps aside.
 - A framed chat inside CloudTAK's phone apps is untested.
 - Sign-in happens in a normal tab, not in the frame.
+
+## Licence
+
+GNU Affero General Public License, version 3 only (AGPL-3.0-only); see [LICENSE](LICENSE).
+Copyright (C) 2026 the Matrix Chat for CloudTAK contributors.
+
+In short: use it, change it and pass it on freely. If you distribute a changed
+version, or run one for other people over a network, you must make the source
+of your version available to them under the same licence.
+
+Both files that reach a browser say where the source is: the plugin through
+its entry under Admin > Plugins in CloudTAK, the chat-server module in the
+first line of the file. If you run a changed version, change those to point at
+your source.
