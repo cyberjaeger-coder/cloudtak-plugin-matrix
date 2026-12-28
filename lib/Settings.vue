@@ -35,7 +35,15 @@
                 />
             </div>
         </template>
-        <template v-else>
+        <!-- kept while the person reviews, so "Cancel" there returns to what they typed -->
+        <ConfigForm
+            v-if='editing'
+            v-show='!pending'
+            :initial='state.config'
+            @review='review'
+            @cancel='editing = false'
+        />
+        <template v-if='!pending && !editing'>
             <template v-if='state.config'>
                 <h3
                     class='mb-2'
@@ -69,6 +77,15 @@
                     v-if='target !== "none"'
                     type='button'
                     class='btn btn-primary'
+                    data-action='edit'
+                    :disabled='busy'
+                    @click='edit'
+                    v-text='state.config ? t.edit : t.setUp'
+                />
+                <button
+                    v-if='target !== "none"'
+                    type='button'
+                    class='btn btn-secondary'
                     data-action='upload'
                     :disabled='busy'
                     @click='input?.click()'
@@ -126,6 +143,7 @@
 import { ref, computed } from 'vue';
 import type { PropType } from 'vue';
 import type { PluginAPI } from '@tak-ps/cloudtak';
+import ConfigForm from './ConfigForm.vue';
 import ConfigSummary from './ConfigSummary.vue';
 import { MAX_BYTES, parseConfig, serializeConfig } from './config.ts';
 import type { ChatConfig } from './config.ts';
@@ -142,6 +160,7 @@ const props = defineProps({
 const t = useT();
 const input = ref<HTMLInputElement | null>(null);
 const pending = ref<ChatConfig | null>(null);
+const editing = ref(false);
 const busy = ref(false);
 const message = ref('');
 const failed = ref(false);
@@ -163,6 +182,17 @@ function report(text: string, isFailure = false, details: string[] = []): void {
     message.value = text;
     failed.value = isFailure;
     errors.value = details;
+}
+
+function edit(): void {
+    report('');
+    editing.value = true;
+}
+
+/** The form's values passed the same check as a file; they still need the person's confirmation */
+function review(config: ChatConfig): void {
+    report('');
+    pending.value = config;
 }
 
 async function picked(event: Event): Promise<void> {
@@ -195,6 +225,7 @@ async function apply(): Promise<void> {
     try {
         await saveConfig(props.api, pending.value);
         pending.value = null;
+        editing.value = false;
         report(t.value.saved);
     } catch {
         const server = writableStore() === 'server';

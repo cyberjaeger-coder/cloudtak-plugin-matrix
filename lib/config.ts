@@ -61,6 +61,23 @@ export type ConfigResult =
 const KNOWN = new Set(['schema', 'name', 'chatUrl', 'allow', 'window', 'copyPosition', 'mapLinks', 'language', 'note']);
 const DEFAULT_ALLOW: Feature[] = ['microphone', 'clipboard-write', 'fullscreen'];
 
+/** What the settings form starts from: a copy of the configuration in force, or the defaults */
+export function draftOf(config: ChatConfig | null): ChatConfig {
+    if (config) return { ...config, allow: [...config.allow] };
+
+    return {
+        schema: SCHEMA,
+        name: '',
+        chatUrl: 'https://',
+        allow: [...DEFAULT_ALLOW],
+        window: true,
+        copyPosition: true,
+        mapLinks: true,
+        language: 'auto',
+        note: ''
+    };
+}
+
 // C0 controls, DEL, C1 controls, and the bidirectional overrides used to disguise text
 // eslint-disable-next-line no-control-regex
 const UNSAFE_TEXT = /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u;

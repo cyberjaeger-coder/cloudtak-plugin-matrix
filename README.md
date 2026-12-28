@@ -34,8 +34,9 @@ English and Polish; the language follows the browser unless the configuration fi
    and compare it with `SHA256SUMS`.
 3. CloudTAK, as a System Administrator: **Admin > Plugins**, upload, enable.
 4. Each user: **Settings > Plugins**, turn on "Matrix Chat".
-5. Write a configuration file (copy [configs/example.json](configs/example.json),
-   change the name and address), open the plugin, upload the file, confirm.
+5. Open the plugin, press **Set up here**, enter a name and your chat's address,
+   review, confirm. Or upload a configuration file instead
+   (copy [configs/example.json](configs/example.json)); both lead to the same result.
 6. Optional: clickable grids. Add the map-links module to your chat server,
    [docs/server-setup.md](docs/server-setup.md) section 4.
 
@@ -43,8 +44,8 @@ English and Polish; the language follows the browser unless the configuration fi
 
 | Your CloudTAK | Kept in | Who can change it |
 | --- | --- | --- |
-| 14.7 or newer | CloudTAK server, one for all users | System Administrators only |
-| 14.2 to 14.6 | Each user's browser | That user, after a confirmation that shows the address |
+| 14.7 or newer | CloudTAK server, one for all users | System Administrators only, by form or file |
+| 14.2 to 14.6 | Each user's browser | That user, by form or file, after a confirmation that shows the address |
 | Any, with a site build | Inside the plugin file | Nobody; rebuild to change |
 
 A **site build** has a configuration compiled in, so users need no setup. Keep

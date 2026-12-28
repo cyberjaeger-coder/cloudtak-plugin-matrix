@@ -1,6 +1,6 @@
 {
     "name": "element-web-module-map-links",
-    "version": "0.3.2",
+    "version": "0.4.0",
     "private": true,
     "type": "module",
     "description": "Element Web module: grids and coordinates in messages become buttons that centre the map of the page the chat is framed in",

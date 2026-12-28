@@ -30,9 +30,23 @@ A JSON file of at most 16 KB. Unknown keys are refused.
 
 The file holds no secrets and must not: every signed-in user can read it.
 
-## Uploading and downloading
+## Settings form
 
-Open the plugin from the menu, then the settings icon in its header.
+Open the plugin from the menu, then the settings icon in its header. Before the
+chat is set up, the plugin opens on this page by itself.
+
+**Set up here** (later: **Edit settings**) opens a form with the same keys as the
+file: name, chat address, what the chat may use, the three options, language and
+the help line. **Review** checks the values and marks what is wrong; then the same
+confirmation as for a file shows the name, the address and the features. Nothing
+changes until you press "Use it". "Cancel" there returns to the form with what
+you typed.
+
+The form and the file are two ways to the same stored configuration: what you
+enter in the form can be downloaded as a file, and an uploaded file can be
+edited in the form. A site build has neither button.
+
+## Uploading and downloading
 
 - **Upload configuration** reads the file, checks it, and shows the name, the
   address and the features it asks for. Nothing changes until you press "Use it".
@@ -41,5 +55,5 @@ Open the plugin from the menu, then the settings icon in its header.
 - **Remove configuration** deletes it from where it is kept.
 
 On CloudTAK 14.7 or newer the configuration is stored on the server and only a
-System Administrator's upload is accepted; everyone else sees the result. On
-older versions it is stored in the browser of the person who uploads it.
+System Administrator's form or upload is accepted; everyone else sees the result. On
+older versions it is stored in the browser of the person who sets it up.

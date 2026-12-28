@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0
+
+- Settings form: the chat can be set up and edited in the plugin's settings page, without
+  writing a configuration file. What the form produces passes the same check and the same
+  confirmation as an uploaded file, and is stored in the same place. Upload and download stay.
+- A site build shows no form: its configuration is fixed in the plugin file.
+- The map-links module is unchanged apart from its version number.
+
 ## 0.3.2
 
 - Licensed under AGPL-3.0-only. The chat-server module names its licence and source in its first line.

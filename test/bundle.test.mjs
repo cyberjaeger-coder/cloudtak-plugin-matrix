@@ -187,6 +187,169 @@ test('upload on CloudTAK without server settings: confirm step, then kept in thi
     panel.unmount();
 });
 
+/** Type into a field of the settings form the way a person would */
+async function fill(field, value) {
+    const element = $(`#panel [data-field=${field}]`);
+    element.value = value;
+    element.dispatchEvent(new Event(element.tagName === 'SELECT' ? 'change' : 'input'));
+    await tick();
+}
+
+async function check(selector, on) {
+    const box = $(`#panel ${selector}`);
+    if (box.checked !== on) box.click();
+    await tick();
+}
+
+test('settings form: set up without a file, through the same confirmation, then used at once', { skip: EMBEDDED !== null }, async () => {
+    const { api, panel } = await start();
+
+    $('#panel [data-action=edit]').click();
+    await tick();
+    assert.equal($('#panel [data-field=chatUrl]').value, 'https://', 'the address starts as https://');
+    assert.deepEqual([...document.querySelectorAll('#panel [data-feature]')].filter((box) => box.checked).map((box) => box.dataset.feature),
+        ['microphone', 'clipboard-write', 'fullscreen'], 'same defaults as a file without "allow"');
+
+    // nothing usable yet: reasons are shown in plain words and nothing moves on
+    $('#panel [data-action=review]').click();
+    await tick();
+    assert.match($('#panel [data-role=form-errors]').textContent, /Give the chat a name/);
+    assert.match($('#panel [data-role=form-errors]').textContent, /Enter the address of your chat/);
+    assert.ok($('#panel [data-field=name]').classList.contains('is-invalid'));
+    assert.equal($('#panel [data-action=apply]'), null);
+
+    await fill('name', '  Team Chat ');
+    await fill('chatUrl', 'http://element.example.org');
+    $('#panel [data-action=review]').click();
+    await tick();
+    assert.match($('#panel [data-role=form-errors]').textContent, /must start with https/);
+    assert.ok(!$('#panel [data-field=name]').classList.contains('is-invalid'));
+
+    await fill('chatUrl', 'https://element.example.org');
+    await check('[data-feature=camera]', true);
+    await check('[data-field=mapLinks]', false);
+    await fill('language', 'pl');
+    await fill('note', 'Ask the duty admin.');
+    $('#panel [data-action=review]').click();
+    await tick();
+
+    assert.equal(localStorage.length, 0, 'nothing is stored before the person confirms');
+    const form = $('#panel [data-role=form]');
+    assert.equal(form.style.display, 'none', 'the form is out of sight while confirming');
+    assert.doesNotMatch(form.className, /\bd-(flex|grid|block)\b/, 'no display class that would override the hiding');
+    assert.match($('#panel [data-role=address]').textContent, /^element\.example\.org$/);
+    assert.match($('#panel [data-role=summary]').textContent, /camera/);
+
+    // "Cancel" at the confirmation returns to the form with what was typed
+    $('#panel [data-action=cancel]').click();
+    await tick();
+    assert.equal($('#panel [data-field=name]').value, '  Team Chat ');
+    assert.equal(localStorage.length, 0);
+
+    $('#panel [data-action=review]').click();
+    await tick();
+    $('#panel [data-action=apply]').click();
+    await tick();
+
+    assert.deepEqual(JSON.parse(localStorage.getItem('cloudtak-plugin-matrix-chat:config')), {
+        schema: 1, name: 'Team Chat', chatUrl: 'https://element.example.org/',
+        allow: ['microphone', 'camera', 'clipboard-write', 'fullscreen'],
+        window: true, copyPosition: true, mapLinks: false, language: 'pl', note: 'Ask the duty admin.'
+    });
+    assert.equal(menuLabel(api), 'Team Chat');
+    assert.equal($('#panel iframe').getAttribute('src'), 'https://element.example.org/');
+    assert.equal($('#panel iframe').getAttribute('allow'), 'microphone; camera; clipboard-write; fullscreen');
+    panel.unmount();
+});
+
+test('settings form: editing starts from the configuration in force; leaving the form changes nothing', { skip: EMBEDDED !== null }, async () => {
+    const { api, panel } = await start();
+    await upload(SAMPLE);
+    $('#panel [data-action=apply]').click();
+    await tick();
+    const stored = localStorage.getItem('cloudtak-plugin-matrix-chat:config');
+
+    $('#panel [data-action=settings]').click();
+    await tick();
+    assert.equal($('#panel [data-action=edit]').textContent, 'Edit settings');
+    $('#panel [data-action=edit]').click();
+    await tick();
+    assert.equal($('#panel [data-field=name]').value, 'Team Chat');
+    assert.equal($('#panel [data-field=chatUrl]').value, 'https://element.example.org/');
+
+    await fill('name', 'Something else');
+    $('#panel [data-action=form-cancel]').click();
+    await tick();
+    assert.equal(localStorage.getItem('cloudtak-plugin-matrix-chat:config'), stored);
+    assert.equal(menuLabel(api), 'Team Chat');
+
+    $('#panel [data-action=edit]').click();
+    await tick();
+    assert.equal($('#panel [data-field=name]').value, 'Team Chat', 'a reopened form starts from what is in force, not from the abandoned edit');
+    await fill('name', 'Ops Chat');
+    await check('[data-field=window]', false);
+    $('#panel [data-action=review]').click();
+    await tick();
+    $('#panel [data-action=apply]').click();
+    await tick();
+    assert.equal(menuLabel(api), 'Ops Chat');
+    assert.equal(api.calls.bar.size, 0, 'window button is gone with the option switched off');
+    panel.unmount();
+});
+
+test('settings form: a name with markup stays text, and odd addresses are refused like in a file', { skip: EMBEDDED !== null }, async () => {
+    const { panel } = await start();
+    $('#panel [data-action=edit]').click();
+    await tick();
+    await fill('name', '<img src=x onerror=alert(1)>');
+    for (const [address, reason] of [
+        ['javascript:alert(1)', /must start with https/],
+        ['https://user:pw@chat.example.org/', /user name or password/],
+        ['https://chat.example.org/#/room', /# part/],
+        ['https://', /Enter the address/]
+    ]) {
+        await fill('chatUrl', address);
+        $('#panel [data-action=review]').click();
+        await tick();
+        assert.match($('#panel [data-role=form-errors]').textContent, reason, address);
+        assert.equal($('#panel [data-action=apply]'), null, address);
+    }
+    await fill('chatUrl', 'https://chat.example.org/');
+    $('#panel [data-action=review]').click();
+    await tick();
+    assert.equal($('#panel [data-role=summary] img'), null);
+    assert.match($('#panel [data-role=summary]').textContent, /<img src=x/);
+    assert.equal(localStorage.length, 0);
+    panel.unmount();
+});
+
+test('settings form on CloudTAK with server settings: an administrator saves for everyone, anyone else is refused', { skip: EMBEDDED !== null }, async () => {
+    for (const admin of [true, false]) {
+        const settings = serverSettings({ admin });
+        const { api, panel } = await start({ settings });
+        $('#panel [data-action=edit]').click();
+        await tick();
+        await fill('name', 'Team Chat');
+        await fill('chatUrl', 'https://element.example.org/');
+        $('#panel [data-action=review]').click();
+        await tick();
+        $('#panel [data-action=apply]').click();
+        await tick();
+
+        assert.equal(localStorage.length, 0, 'never the browser when the server keeps settings');
+        if (admin) {
+            assert.equal(settings.data.get('config').chatUrl, 'https://element.example.org/');
+            assert.equal(menuLabel(api), 'Team Chat');
+        } else {
+            assert.equal(settings.data.size, 0);
+            assert.match($('#panel [role=status]').textContent, /server refused the change/);
+            assert.equal($('#panel [data-field=name]').value, 'Team Chat', 'the form is still there with what was typed');
+            assert.equal($('#panel iframe'), null);
+        }
+        panel.unmount();
+    }
+});
+
 test('cancel at the confirm step changes nothing', { skip: EMBEDDED !== null }, async () => {
     const { api, panel } = await start();
     await upload(SAMPLE);
@@ -270,7 +433,7 @@ test('CloudTAK with server settings: an administrator upload goes to the server,
     const settings = serverSettings({ admin: true });
     const { api, panel } = await start({ settings });
 
-    assert.match($('#panel [data-role=setup]').textContent, /System Administrator has to upload/);
+    assert.match($('#panel [data-role=setup]').textContent, /System Administrator has to set the chat up/);
     await upload(SAMPLE);
     $('#panel [data-action=apply]').click();
     await tick();
@@ -323,6 +486,7 @@ test('site build: works with no setup, and the configuration cannot be replaced 
     await tick();
     assert.match($('#panel [data-role=source]').textContent, /Built into this plugin/);
     assert.equal($('#panel [data-action=upload]'), null);
+    assert.equal($('#panel [data-action=edit]'), null);
     assert.equal($('#panel [data-action=remove]'), null);
     assert.ok($('#panel [data-action=download]'));
     panel.unmount();
