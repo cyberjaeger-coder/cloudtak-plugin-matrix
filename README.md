@@ -107,7 +107,7 @@ npm run check && npm run build && npm test
 ## Licence
 
 GNU Affero General Public License, version 3 only (AGPL-3.0-only); see [LICENSE](LICENSE).
-Copyright (C) 2026 the Matrix Chat for CloudTAK contributors.
+Copyright (C) 2026 [cyberjaeger-coder](https://github.com/cyberjaeger-coder).
 
 In short: use it, change it and pass it on freely. If you distribute a changed
 version, or run one for other people over a network, you must make the source
