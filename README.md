@@ -113,6 +113,8 @@ In short: use it, change it and pass it on freely. If you distribute a changed
 version, or run one for other people over a network, you must make the source
 of your version available to them under the same licence.
 
+Contributions are welcome on the terms in [CONTRIBUTING.md](CONTRIBUTING.md).
+
 Both files that reach a browser say where the source is: the plugin through
 its entry under Admin > Plugins in CloudTAK, the chat-server module in the
 first line of the file. If you run a changed version, change those to point at
