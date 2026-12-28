@@ -1,40 +1,31 @@
 <template>
     <div
-        class='w-100 px-0 d-flex flex-column bg-dark text-white'
-        data-bs-theme='dark'
+        class='w-100 h-100 px-0 d-flex flex-column overflow-hidden'
         data-role='panel'
-        style='height: calc(100vh - 64px)'
     >
-        <div class='d-flex align-items-center flex-shrink-0 bg-dark py-2 px-2 border-bottom border-light'>
-            <button
-                type='button'
-                class='btn btn-sm btn-icon btn-ghost-light'
-                :title='t.close'
-                :aria-label='t.close'
-                @click='router.push("/")'
-            >
-                <Icon
-                    name='close'
-                    size='28'
-                    stroke='1'
+        <div class='cloudtak-header border-bottom flex-shrink-0'>
+            <div class='d-flex align-items-center py-2 mx-2'>
+                <IconButton
+                    name='leave'
+                    size='32'
+                    data-action='leave'
+                    :title='t.leave'
+                    @click='leave'
                 />
-            </button>
-            <div
-                class='strong user-select-none px-2 flex-grow-1 text-truncate'
-                data-role='title'
-                v-text='settings ? t.settings : (state.config?.name ?? t.generic)'
-            />
-            <button
-                v-if='state.config'
-                type='button'
-                class='btn btn-sm btn-icon btn-ghost-light'
-                data-action='settings'
-                :title='settings ? t.back : t.settings'
-                :aria-label='settings ? t.back : t.settings'
-                @click='settings = !settings'
-            >
-                <Icon :name='settings ? "back" : "settings"' />
-            </button>
+                <div
+                    class='strong text-break user-select-none px-2 flex-grow-1'
+                    style='min-width: 0'
+                    data-role='title'
+                    v-text='settings ? t.settings : (state.config?.name ?? t.generic)'
+                />
+                <IconButton
+                    v-if='state.config'
+                    :name='settings ? "back" : "settings"'
+                    data-action='settings'
+                    :title='settings ? t.back : t.settings'
+                    @click='settings = !settings'
+                />
+            </div>
         </div>
         <Settings
             v-if='settings || !state.config'
@@ -45,7 +36,7 @@
             class='p-3 text-center'
         >
             <p
-                class='text-white-50'
+                class='text-secondary'
                 v-text='t.inWindow'
             />
             <button
@@ -69,7 +60,7 @@ import { ref } from 'vue';
 import type { PropType } from 'vue';
 import { useRouter } from 'vue-router';
 import type { PluginAPI } from '@tak-ps/cloudtak';
-import Icon from './Icon.vue';
+import IconButton from './IconButton.vue';
 import ChatFrame from './ChatFrame.vue';
 import Settings from './Settings.vue';
 import { state } from './store.ts';
@@ -93,4 +84,11 @@ defineProps({
 const router = useRouter();
 const t = useT();
 const settings = ref(false);
+
+/** Like CloudTAK's own menus: back to where the person came from, else to the map */
+function leave(): void {
+    const back = router.options.history.state.back;
+    if (!back || String(back).startsWith('/login')) void router.push('/');
+    else router.back();
+}
 </script>

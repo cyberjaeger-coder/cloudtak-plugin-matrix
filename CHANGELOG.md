@@ -6,6 +6,10 @@
   writing a configuration file. What the form produces passes the same check and the same
   confirmation as an uploaded file, and is stored in the same place. Upload and download stay.
 - A site build shows no form: its configuration is fixed in the plugin file.
+- Look: the panel, the window and the bottom-bar button no longer paint a dark surface of
+  their own. They take CloudTAK's panel surface, header band, separators and icon-button
+  hover, so they follow the light and the dark theme like CloudTAK's own menus. The header
+  has CloudTAK's back arrow on the left; the panel fills the menu's height exactly.
 - The map-links module is unchanged apart from its version number.
 
 ## 0.3.2

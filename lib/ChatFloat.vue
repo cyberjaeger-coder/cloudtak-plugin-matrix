@@ -1,7 +1,6 @@
 <template>
     <div
-        class='w-100 h-100 d-flex flex-column bg-dark text-white'
-        data-bs-theme='dark'
+        class='w-100 h-100 d-flex flex-column'
         style='min-height: 0'
     >
         <ChatFrame

@@ -36,7 +36,7 @@
                 autocomplete='off'
             >
             <span
-                class='small text-white-50'
+                class='small text-secondary'
                 v-text='t.addressHint'
             />
         </label>
@@ -87,7 +87,7 @@
                 />
             </label>
             <span
-                class='small text-white-50'
+                class='small text-secondary'
                 v-text='t.mapLinksHint'
             />
         </fieldset>

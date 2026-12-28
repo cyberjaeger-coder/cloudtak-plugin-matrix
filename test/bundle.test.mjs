@@ -505,23 +505,33 @@ test('panel, floating window and toolbar work with a configuration in force', as
     const settings = serverSettings({ admin: true, initial: JSON.parse(SAMPLE) });
     const { api, plugin, panel } = await start({ settings });
 
-    // The panel is dark by itself: CloudTAK's light theme must not leave dark text on it
-    assert.equal($('#panel [data-role=panel]').getAttribute('data-bs-theme'), 'dark');
-    assert.ok($('#panel [data-role=panel]').classList.contains('bg-dark'));
+    // The panel paints nothing itself: surface, text and hover come from CloudTAK's theme
+    assert.doesNotMatch($('#panel').innerHTML, /data-bs-theme|bg-dark|text-white|btn-ghost/);
+    assert.ok($('#panel .cloudtak-header'), 'the header is one of CloudTAK\'s chrome bands');
+
+    // Icon buttons answer the keyboard like CloudTAK's own
+    const help = $('#panel [title="Help"]');
+    assert.equal(help.getAttribute('role'), 'button');
+    assert.equal(help.getAttribute('tabindex'), '0');
+    help.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await tick();
+    assert.equal(help.getAttribute('aria-expanded'), 'true');
+    help.click();
+    await tick();
 
     // Copy position
-    $('#panel button[title="Copy map centre position"]').click();
+    $('#panel [title="Copy map centre position"]').click();
     await tick();
     assert.equal(clipboard, '48.85837, 2.29448');
 
     // Reload replaces the frame element
     const before = $('#panel iframe');
-    $('#panel button[title="Reload chat"]').click();
+    $('#panel [title="Reload chat"]').click();
     await tick();
     assert.notEqual($('#panel iframe'), before);
 
     // Move to window: one live frame only
-    $('#panel button[title="Move to a window over the map"]').click();
+    $('#panel [title="Move to a window over the map"]').click();
     assert.equal(api.calls.floats.size, 1);
     const pane = [...api.calls.floats.values()][0];
     const float = mount(pane.component, '#float', pane.props);
@@ -536,9 +546,9 @@ test('panel, floating window and toolbar work with a configuration in force', as
     const bar = mount([...api.calls.bar.values()][0].component, '#bar');
     await tick();
     api.calls.floats.clear();
-    $('#bar button').click();
+    $('#bar [role=button]').click();
     assert.equal(api.calls.floats.size, 1);
-    $('#bar button').click();
+    $('#bar [role=button]').click();
     assert.equal(api.calls.floats.size, 0);
     bar.unmount();
 
@@ -610,8 +620,8 @@ test('features switched off in the file are not offered', async () => {
     const { api, plugin, panel } = await start({ settings: serverSettings({ admin: false, initial: config }) });
 
     assert.equal(api.calls.bar.size, 0);
-    assert.equal($('#panel button[title="Copy map centre position"]'), null);
-    assert.equal($('#panel button[title="Move to a window over the map"]'), null);
+    assert.equal($('#panel [title="Copy map centre position"]'), null);
+    assert.equal($('#panel [title="Move to a window over the map"]'), null);
     assert.equal($('#panel iframe').getAttribute('allow'), '');
     post({ type: 'cloudtak-matrix-chat/focus', v: 1, lat: 50, lon: 19, label: 'x' }, { origin: new URL(config.chatUrl).origin, source: $('#panel iframe').contentWindow });
     assert.equal(api.calls.flights.length, 0);

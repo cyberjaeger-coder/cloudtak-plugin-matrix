@@ -1,6 +1,6 @@
 <template>
     <div
-        class='p-3 overflow-auto text-white'
+        class='p-3 overflow-auto'
         style='min-height: 0'
     >
         <template v-if='pending'>
@@ -50,7 +50,7 @@
                     v-text='t.current'
                 />
                 <ConfigSummary :config='state.config' />
-                <p class='small text-white-50 mt-2'>
+                <p class='small text-secondary mt-2'>
                     <span v-text='`${t.keptIn}: `' /><span
                         data-role='source'
                         v-text='sourceText'
@@ -63,7 +63,7 @@
                     v-text='t.setupTitle'
                 />
                 <p
-                    class='text-white-50'
+                    class='text-secondary'
                     data-role='setup'
                     v-text='target === "server" ? t.setupServer : t.setupLocal'
                 />

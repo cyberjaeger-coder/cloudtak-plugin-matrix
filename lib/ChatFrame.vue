@@ -4,50 +4,33 @@
         style='min-height: 0'
     >
         <div
-            class='d-flex align-items-center flex-shrink-0 px-2 py-1 bg-dark border-bottom border-light'
+            class='cloudtak-header d-flex align-items-center flex-shrink-0 px-2 py-1 border-bottom'
             style='gap: 4px'
         >
-            <button
-                type='button'
-                class='btn btn-sm btn-icon btn-ghost-light'
+            <IconButton
+                name='reload'
                 :title='t.reload'
-                :aria-label='t.reload'
                 @click='generation++'
-            >
-                <Icon name='reload' />
-            </button>
-            <a
-                class='btn btn-sm btn-icon btn-ghost-light'
-                :href='config.chatUrl'
-                target='_blank'
-                rel='noopener noreferrer'
+            />
+            <IconButton
+                name='external'
                 :title='t.newTab'
-                :aria-label='t.newTab'
-            >
-                <Icon name='external' />
-            </a>
-            <button
+                :href='config.chatUrl'
+            />
+            <IconButton
                 v-if='config.copyPosition'
-                type='button'
-                class='btn btn-sm btn-icon btn-ghost-light'
+                name='target'
                 :title='t.copy'
-                :aria-label='t.copy'
                 @click='copyPosition'
-            >
-                <Icon name='target' />
-            </button>
-            <button
+            />
+            <IconButton
                 v-if='onToWindow && config.window'
-                type='button'
-                class='btn btn-sm btn-icon btn-ghost-light'
+                name='window'
                 :title='t.toWindow'
-                :aria-label='t.toWindow'
                 @click='onToWindow'
-            >
-                <Icon name='window' />
-            </button>
+            />
             <div
-                class='flex-grow-1 text-truncate small text-white-50 px-1 d-flex align-items-center'
+                class='flex-grow-1 text-truncate small text-secondary px-1 d-flex align-items-center'
                 style='gap: 4px; min-width: 0'
                 aria-live='polite'
             >
@@ -70,20 +53,16 @@
                     />
                 </template>
             </div>
-            <button
-                type='button'
-                class='btn btn-sm btn-icon btn-ghost-light'
+            <IconButton
+                name='help'
                 :title='t.help'
-                :aria-label='t.help'
                 :aria-expanded='help'
                 @click='help = !help'
-            >
-                <Icon name='help' />
-            </button>
+            />
         </div>
         <ul
             v-if='help'
-            class='flex-shrink-0 m-0 py-2 pe-2 small text-white bg-dark border-bottom border-light'
+            class='cloudtak-header flex-shrink-0 m-0 py-2 pe-2 small border-bottom'
             style='padding-left: 28px'
         >
             <li
@@ -107,7 +86,7 @@
             :sandbox='sandbox'
             referrerpolicy='no-referrer'
             class='flex-grow-1 w-100'
-            style='border: 0; min-height: 0; background: #0b0c0d'
+            style='border: 0; min-height: 0'
         />
     </div>
 </template>
@@ -117,6 +96,7 @@ import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import type { PropType } from 'vue';
 import type { PluginAPI } from '@tak-ps/cloudtak';
 import Icon from './Icon.vue';
+import IconButton from './IconButton.vue';
 import { FRAME_SANDBOX, hostOf } from './config.ts';
 import type { ChatConfig } from './config.ts';
 import { formatPosition } from './position.ts';

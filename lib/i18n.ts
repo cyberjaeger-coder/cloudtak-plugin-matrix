@@ -5,7 +5,7 @@ import { state } from './store.ts';
 const en = {
     generic: 'Chat',
     description: 'Matrix chat next to the map',
-    close: 'Close menu',
+    leave: 'Back',
     settings: 'Settings',
     back: 'Back to chat',
     reload: 'Reload chat',
@@ -100,7 +100,7 @@ const en = {
 const pl: typeof en = {
     generic: 'Czat',
     description: 'Czat Matrix obok mapy',
-    close: 'Zamknij menu',
+    leave: 'Wstecz',
     settings: 'Ustawienia',
     back: 'Wróć do czatu',
     reload: 'Odśwież czat',

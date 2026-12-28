@@ -4,12 +4,12 @@
         data-role='summary'
     >
         <dt
-            class='small text-white-50'
+            class='small text-secondary'
             v-text='t.name'
         />
         <dd v-text='config.name' />
         <dt
-            class='small text-white-50'
+            class='small text-secondary'
             v-text='t.address'
         />
         <dd
@@ -17,12 +17,12 @@
             data-role='address'
         >
             <strong v-text='host' /><span
-                class='text-white-50'
+                class='text-secondary'
                 v-text='path'
             />
         </dd>
         <dt
-            class='small text-white-50'
+            class='small text-secondary'
             v-text='t.mayUse'
         />
         <dd

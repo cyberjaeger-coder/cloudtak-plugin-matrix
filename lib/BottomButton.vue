@@ -1,23 +1,16 @@
 <template>
-    <button
-        type='button'
-        class='btn btn-icon btn-ghost-light mx-1'
-        :class='{ active: state.floatOpen }'
+    <IconButton
+        name='chat'
+        size='28'
         :title='t.openWindow'
-        :aria-label='t.openWindow'
-        :aria-pressed='state.floatOpen'
+        :active='state.floatOpen'
         @click='onToggle'
-    >
-        <Icon
-            name='chat'
-            size='28'
-        />
-    </button>
+    />
 </template>
 
 <script setup lang='ts'>
 import type { PropType } from 'vue';
-import Icon from './Icon.vue';
+import IconButton from './IconButton.vue';
 import { state } from './store.ts';
 import { useT } from './i18n.ts';
 
