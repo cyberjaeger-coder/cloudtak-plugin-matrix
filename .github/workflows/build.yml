@@ -44,7 +44,7 @@ jobs:
           set -o pipefail
           { npm run build:site && npm run test:site; } 2>&1 | tee site.log
 
-      - name: Chat-server module: install, check, build, test
+      - name: Chat-server module (install, check, build, test)
         id: module
         working-directory: element-module
         run: |
