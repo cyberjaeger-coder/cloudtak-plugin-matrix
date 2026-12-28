@@ -5,6 +5,7 @@
     "allow": ["microphone", "clipboard-write", "fullscreen"],
     "window": true,
     "copyPosition": true,
+    "mapLinks": true,
     "language": "auto",
     "note": ""
 }

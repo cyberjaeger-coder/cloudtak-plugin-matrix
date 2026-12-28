@@ -1,6 +1,8 @@
 <template>
     <div
-        class='w-100 px-0 d-flex flex-column'
+        class='w-100 px-0 d-flex flex-column bg-dark text-white'
+        data-bs-theme='dark'
+        data-role='panel'
         style='height: calc(100vh - 64px)'
     >
         <div class='d-flex align-items-center flex-shrink-0 bg-dark py-2 px-2 border-bottom border-light'>

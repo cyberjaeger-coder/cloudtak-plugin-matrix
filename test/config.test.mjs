@@ -14,7 +14,7 @@ test('minimal file is accepted and gets safe defaults', () => {
     assert.deepEqual(result.config, {
         schema: 1, name: 'Team Chat', chatUrl: 'https://element.example.org/',
         allow: ['microphone', 'clipboard-write', 'fullscreen'],
-        window: true, copyPosition: true, language: 'auto', note: ''
+        window: true, copyPosition: true, mapLinks: true, language: 'auto', note: ''
     });
 });
 
@@ -81,6 +81,8 @@ test('wrong shapes and values are each reported', () => {
     assert.deepEqual(codes(validateConfig({ ...good, allow: 'microphone' })), ['allow']);
     assert.deepEqual(codes(validateConfig({ ...good, window: 'yes' })), ['type:window']);
     assert.deepEqual(codes(validateConfig({ ...good, copyPosition: 1 })), ['type:copyPosition']);
+    assert.deepEqual(codes(validateConfig({ ...good, mapLinks: 'on' })), ['type:mapLinks']);
+    assert.equal(validateConfig({ ...good, mapLinks: false }).config.mapLinks, false);
     assert.deepEqual(codes(validateConfig({ ...good, language: 'de' })), ['type:language']);
     assert.deepEqual(codes(validateConfig({ ...good, note: 'x'.repeat(301) })), ['note']);
     assert.deepEqual(codes(validateConfig({ ...good, note: 5 })), ['note']);
@@ -107,7 +109,7 @@ test('frame sandbox runs the client but never lets it navigate the CloudTAK tab'
 });
 
 test('position: five decimals, latitude first, longitude wrapped, nonsense refused', () => {
-    assert.equal(formatPosition(50.0614321, 19.9365812), '50.06143, 19.93658');
+    assert.equal(formatPosition(48.8583701, 2.2944813), '48.85837, 2.29448');
     assert.equal(formatPosition(-33.5, -70.25), '-33.50000, -70.25000');
     assert.equal(formatPosition(10, 190), '10.00000, -170.00000');
     assert.equal(formatPosition(10, -190), '10.00000, 170.00000');

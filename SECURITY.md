@@ -10,6 +10,11 @@ It does not read or send messages, does not handle passwords or encryption
 keys, makes no network requests of its own, and stores nothing except the
 configuration file described in `docs/configuration.md`.
 
+The optional map-links module runs inside the chat page instead, where the
+messages already are. It looks at the text of a message only to find grids
+and coordinates, and sends nothing until a person clicks a button; then it
+sends that one position to the map addresses in its configuration.
+
 ## Threats considered
 
 | Threat | Defence |
@@ -19,6 +24,8 @@ configuration file described in `docs/configuration.md`.
 | The framed site taking over the CloudTAK tab | Frame sandbox without top-navigation; `referrerpolicy=no-referrer`; only listed browser features are delegated |
 | Stored configuration altered behind the plugin's back | Every stored value is validated again on each start; an invalid one is ignored |
 | A non-administrator changing everyone's chat | Server store accepts writes from System Administrators only; a refused write does not fall back to browser storage |
+| A page other than the chat asking the map to move | The request is accepted only when the browser reports the chat's own address as its origin and the chat frame as its sender; it must have exactly the expected fields with in-range numbers; all it can do is centre the map and draw a temporary ring |
+| The module sending chat content elsewhere | It posts only to the `https` origins in its configuration, only on a click, and only a position and its label; the built file contains no network or storage calls (checked in its tests) |
 | Tampered release file | `SHA256SUMS` with each release; CloudTAK also checks the bundle's own hash |
 | Compromised build dependency | Lock file, `npm ci`, install scripts disabled; no runtime dependencies are bundled besides this code |
 
@@ -33,7 +40,12 @@ configuration file described in `docs/configuration.md`.
   site can do to CloudTAK, not what it does with its own data.
 - Framing requires your chat server to allow your CloudTAK as a frame ancestor.
   Name that one host only.
-- The plugin has not had an independent security review.
+- A compromised chat site could move the map and draw the ring without a
+  click. It cannot read the map or anything else in CloudTAK. Set
+  `"mapLinks": false` to rule that out.
+- A chat server with the module refuses to start Element if the module file
+  is missing or needs a newer module interface. See `docs/server-setup.md`.
+- Neither the plugin nor the module has had an independent security review.
 
 ## Reporting
 

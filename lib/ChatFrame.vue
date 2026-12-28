@@ -99,6 +99,7 @@
             />
         </ul>
         <iframe
+            ref='frame'
             :key='`${generation}:${config.chatUrl}`'
             :src='config.chatUrl'
             :title='config.name'
@@ -112,13 +113,14 @@
 </template>
 
 <script setup lang='ts'>
-import { ref, computed, onBeforeUnmount } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import type { PropType } from 'vue';
 import type { PluginAPI } from '@tak-ps/cloudtak';
 import Icon from './Icon.vue';
 import { FRAME_SANDBOX, hostOf } from './config.ts';
 import type { ChatConfig } from './config.ts';
 import { formatPosition } from './position.ts';
+import { readFocus, showOnMap, clearMark } from './focus.ts';
 import { useT } from './i18n.ts';
 
 const props = defineProps({
@@ -140,6 +142,7 @@ const t = useT();
 const sandbox = FRAME_SANDBOX;
 const host = computed(() => hostOf(props.config));
 
+const frame = ref<HTMLIFrameElement>();
 const generation = ref(0);
 const help = ref(false);
 const notice = ref('');
@@ -162,7 +165,23 @@ async function copyPosition(): Promise<void> {
     }
 }
 
+/** A "show on the map" request counts only from the chat's own address and from this frame */
+function onMessage(event: MessageEvent): void {
+    if (!props.config.mapLinks) return;
+    if (event.origin !== new URL(props.config.chatUrl).origin || event.source !== frame.value?.contentWindow) return;
+
+    const focus = readFocus(event.data);
+    if (!focus) return;
+
+    showOnMap(props.api.map, focus);
+    say(`${t.value.shown}: ${focus.label}`);
+}
+
+onMounted(() => window.addEventListener('message', onMessage));
+
 onBeforeUnmount(() => {
+    window.removeEventListener('message', onMessage);
+    clearMark(props.api.map);
     if (timer) clearTimeout(timer);
 });
 </script>

@@ -44,6 +44,13 @@ jobs:
           set -o pipefail
           { npm run build:site && npm run test:site; } 2>&1 | tee site.log
 
+      - name: Chat-server module: install, check, build, test
+        id: module
+        working-directory: element-module
+        run: |
+          set -o pipefail
+          { npm ci --no-audit --no-fund && npm run check && npm run build && npm test; } 2>&1 | tee ../module.log
+
       - name: Generic build and its tests
         id: generic
         run: |
@@ -52,6 +59,7 @@ jobs:
           git diff --exit-code lib/embedded.ts
           mkdir -p out
           cp dist/*.tar.gz out/
+          cp element-module/dist/index.js "out/element-web-module-map-links-$(node -p "require('./package.json').version").js"
           cp configs/example.json out/example-config.json
           (cd out && sha256sum * > SHA256SUMS && cat SHA256SUMS)
 
@@ -96,10 +104,11 @@ jobs:
             echo "install: ${{ steps.install.outcome }}"
             echo "check: ${{ steps.check.outcome }}"
             echo "site: ${{ steps.site.outcome }}"
+            echo "module: ${{ steps.module.outcome }}"
             echo "generic: ${{ steps.generic.outcome }}"
             cat out/SHA256SUMS 2>/dev/null || true
           } > report/status.txt
-          for f in install check site generic; do [ -f $f.log ] && tail -n 200 $f.log > report/$f-tail.log || true; done
+          for f in install check site module generic; do [ -f $f.log ] && tail -n 200 $f.log > report/$f-tail.log || true; done
           cd report
           git init -q -b ci-logs
           git config user.name "github-actions"

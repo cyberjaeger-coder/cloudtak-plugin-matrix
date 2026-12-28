@@ -14,7 +14,7 @@ const EMBEDDED = process.env.EXPECT_EMBEDDED ? JSON.parse(fs.readFileSync(proces
 const SAMPLE = fs.readFileSync('configs/example.json', 'utf8');
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'https://map.example.org/' });
-for (const key of ['window', 'document', 'history', 'location', 'Element', 'HTMLElement', 'SVGElement', 'Node', 'Event', 'MutationObserver', 'getComputedStyle', 'localStorage', 'Blob', 'File']) {
+for (const key of ['window', 'document', 'history', 'location', 'Element', 'HTMLElement', 'SVGElement', 'Node', 'Event', 'MessageEvent', 'MutationObserver', 'getComputedStyle', 'localStorage', 'Blob', 'File']) {
     Object.defineProperty(globalThis, key, { value: dom.window[key], configurable: true, writable: true });
 }
 let clipboard = '';
@@ -47,7 +47,7 @@ async function fresh() {
 }
 
 function fakeApi({ settings } = {}) {
-    const calls = { routes: [], menu: new Map(), bar: new Map(), floats: new Map(), menuAdds: 0 };
+    const calls = { routes: [], menu: new Map(), bar: new Map(), floats: new Map(), menuAdds: 0, flights: [], marks: new Map() };
     const api = {
         calls,
         routes: { add: (route, parent) => calls.routes.push({ route, parent }) },
@@ -58,7 +58,18 @@ function fakeApi({ settings } = {}) {
             remove: (uid) => calls.floats.delete(uid),
             has: (uid) => calls.floats.has(uid)
         },
-        map: { getCenter: () => ({ lat: 50.0614321, lng: 19.9365812 }) }
+        // the part of the MapLibre map the plugin uses
+        map: {
+            getCenter: () => ({ lat: 48.8583701, lng: 2.2944813 }),
+            getZoom: () => 9,
+            flyTo: (options) => calls.flights.push(options),
+            addSource: (id, source) => calls.marks.set(id, source),
+            addLayer: (layer) => calls.marks.set(`layer:${layer.id}`, layer),
+            getSource: (id) => calls.marks.get(id),
+            getLayer: (id) => calls.marks.get(`layer:${id}`),
+            removeSource: (id) => calls.marks.delete(id),
+            removeLayer: (id) => calls.marks.delete(`layer:${id}`)
+        }
     };
     if (settings) api.settings = settings;
     return api;
@@ -328,10 +339,14 @@ test('panel, floating window and toolbar work with a configuration in force', as
     const settings = serverSettings({ admin: true, initial: JSON.parse(SAMPLE) });
     const { api, plugin, panel } = await start({ settings });
 
+    // The panel is dark by itself: CloudTAK's light theme must not leave dark text on it
+    assert.equal($('#panel [data-role=panel]').getAttribute('data-bs-theme'), 'dark');
+    assert.ok($('#panel [data-role=panel]').classList.contains('bg-dark'));
+
     // Copy position
     $('#panel button[title="Copy map centre position"]').click();
     await tick();
-    assert.equal(clipboard, '50.06143, 19.93658');
+    assert.equal(clipboard, '48.85837, 2.29448');
 
     // Reload replaces the frame element
     const before = $('#panel iframe');
@@ -374,14 +389,66 @@ test('panel, floating window and toolbar work with a configuration in force', as
     panel.unmount();
 });
 
+/** Deliver a message to the page as the browser would, from the given window and address */
+function post(data, { origin, source }) {
+    window.dispatchEvent(new MessageEvent('message', { data, origin, source }));
+}
+
+test('a "show on the map" request from the chat frame moves the map; anything else is ignored', async () => {
+    const settings = serverSettings({ admin: true, initial: JSON.parse(SAMPLE) });
+    const { api, panel } = await start({ settings });
+    const chat = { origin: new URL(JSON.parse(SAMPLE).chatUrl).origin, source: $('#panel iframe').contentWindow };
+    const focus = { type: 'cloudtak-matrix-chat/focus', v: 1, lat: 48.85837, lon: 2.29448, label: '31U DQ 48250 11951' };
+    assert.ok(chat.source, 'the frame has a window');
+
+    post(focus, chat);
+    assert.deepEqual(api.calls.flights, [{ center: [2.29448, 48.85837], zoom: 14 }]);
+    assert.deepEqual(api.calls.marks.get('plugin-matrix-chat-focus').data.geometry.coordinates, [2.29448, 48.85837]);
+    assert.ok(api.calls.marks.has('layer:plugin-matrix-chat-focus'));
+    await tick();
+    assert.match($('#panel [aria-live]').textContent, /Shown on the map: 31U DQ 48250 11951/);
+
+    // a second request replaces the mark instead of stacking another
+    post({ ...focus, lat: 48.9, label: '<b>x</b>' }, chat);
+    assert.equal(api.calls.flights.length, 2);
+    assert.equal(api.calls.marks.size, 2);
+    await tick();
+    assert.match($('#panel [aria-live]').textContent, /Shown on the map: 48\.90000, 2\.29448/);
+    assert.equal($('#panel [aria-live] b'), null);
+
+    const refused = [
+        [focus, { ...chat, origin: 'https://evil.example' }],
+        [focus, { ...chat, source: window }],
+        [{ ...focus, type: 'other' }, chat],
+        [{ ...focus, v: 2 }, chat],
+        [{ ...focus, lat: '50' }, chat],
+        [{ ...focus, lat: 91 }, chat],
+        [{ ...focus, lon: Infinity }, chat],
+        [{ ...focus, zoom: 22 }, chat],
+        [JSON.stringify(focus), chat],
+        [null, chat],
+        [[focus], chat]
+    ];
+    for (const [data, from] of refused) post(data, from);
+    assert.equal(api.calls.flights.length, 2);
+
+    // leaving the chat takes the mark off the map and stops listening
+    panel.unmount();
+    assert.equal(api.calls.marks.size, 0);
+    post(focus, chat);
+    assert.equal(api.calls.flights.length, 2);
+});
+
 test('features switched off in the file are not offered', async () => {
-    const config = { ...JSON.parse(SAMPLE), window: false, copyPosition: false, allow: [] };
+    const config = { ...JSON.parse(SAMPLE), window: false, copyPosition: false, mapLinks: false, allow: [] };
     const { api, plugin, panel } = await start({ settings: serverSettings({ admin: false, initial: config }) });
 
     assert.equal(api.calls.bar.size, 0);
     assert.equal($('#panel button[title="Copy map centre position"]'), null);
     assert.equal($('#panel button[title="Move to a window over the map"]'), null);
     assert.equal($('#panel iframe').getAttribute('allow'), '');
+    post({ type: 'cloudtak-matrix-chat/focus', v: 1, lat: 50, lon: 19, label: 'x' }, { origin: new URL(config.chatUrl).origin, source: $('#panel iframe').contentWindow });
+    assert.equal(api.calls.flights.length, 0);
     plugin.openWindow();
     assert.equal(api.calls.floats.size, 0);
     panel.unmount();

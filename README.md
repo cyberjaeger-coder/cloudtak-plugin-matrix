@@ -10,9 +10,9 @@ or passwords.
 One small configuration file tells the plugin which chat to show. Upload it in
 the plugin's settings page; download it from there to keep or pass on.
 
-Status: 0.2.0. Built and tested against a stand-in for CloudTAK;
-**not yet proven on a live CloudTAK server.** CloudTAK marks its plugin
-interface as beta.
+Status: 0.3.1. Tested against stand-ins for CloudTAK and Element Web, and run
+on one live deployment (CloudTAK 14.2.0, Element Web 1.12.37). CloudTAK marks its plugin
+interface as beta, and Element marks the message part of its module interface as alpha.
 
 ## What users get
 
@@ -21,6 +21,7 @@ interface as beta.
 | Main menu | An entry with the name from your configuration: the chat in the right-hand panel |
 | Bottom bar | A button that opens or closes the chat as a floating window |
 | Chat toolbar | Reload, open in a new tab, copy the map-centre position, move to window, help |
+| Under a message with a grid or coordinates | A button that centres the map there (needs the optional module on the chat server) |
 | Settings (slider icon in the panel) | Current configuration, upload, download, remove |
 
 English and Polish; the language follows the browser unless the configuration fixes it.
@@ -35,6 +36,8 @@ English and Polish; the language follows the browser unless the configuration fi
 4. Each user: **Settings > Plugins**, turn on "Matrix Chat".
 5. Write a configuration file (copy [configs/example.json](configs/example.json),
    change the name and address), open the plugin, upload the file, confirm.
+6. Optional: clickable grids. Add the map-links module to your chat server,
+   [docs/server-setup.md](docs/server-setup.md) section 4.
 
 ## Where the configuration is kept
 
@@ -63,6 +66,8 @@ The file format is described in [docs/configuration.md](docs/configuration.md).
 - The frame is sandboxed so the chat site cannot redirect the CloudTAK tab, and
   it gets only the browser features the configuration lists.
 - The plugin makes no network requests and stores no secrets.
+- From the chat it accepts one request, "show this position on the map": two
+  numbers and a short label, only from the chat's own address and frame.
 - Installs come from a lock file with install scripts turned off; releases carry checksums.
 
 Details, limits and how to report a problem: [SECURITY.md](SECURITY.md).
@@ -81,9 +86,19 @@ npm run build:site && npm run test:site    # site build, example configuration
 `npm test` loads the built bundle the way CloudTAK does and drives it through
 setup, upload, refusal and both storage places.
 
+The chat-server module is its own small package:
+
+```sh
+cd element-module
+npm ci
+npm run check && npm run build && npm test
+```
+
 ## Limits
 
-- Chat and map sit side by side; apart from "copy position" they do not exchange data.
+- Chat and map sit side by side. They exchange two things only: "copy position"
+  (map to clipboard) and, with the module, "show on the map" (chat to map).
+- Grids are recognised in capitals and at 100 m precision or finer.
 - Element allows one active window per browser session; with the chat open in
   another tab, one of the two steps aside.
 - A framed chat inside CloudTAK's phone apps is untested.

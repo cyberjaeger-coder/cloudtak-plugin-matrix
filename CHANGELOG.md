@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.1
+
+- First run on a live CloudTAK (14.2.0, light theme): the panel and the window now carry their
+  own dark surface, so the title and the settings page are readable in any CloudTAK theme.
+- Grid buttons stay on one line; in a narrow panel the label is shortened instead of breaking the layout.
+- Setup guide: load the module with a `?v=` marker, because a CDN in front of the chat can
+  override the web server's caching headers.
+
+## 0.3.0
+
+- Clickable grids: an optional Element Web module (`element-module/`) puts a button under
+  messages that contain an MGRS grid or a coordinate pair; a click centres the CloudTAK map
+  there and rings the spot for half a minute. Element itself is not modified.
+- The plugin accepts that one request only from the chat's own address and frame.
+- New configuration key `mapLinks` (default `true`) to switch it off per CloudTAK.
+
 ## 0.2.1
 
 - Repository carries only the example configuration; site configurations are kept elsewhere.

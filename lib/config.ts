@@ -38,6 +38,8 @@ export interface ChatConfig {
     window: boolean;
     /** Offer "copy map centre position" */
     copyPosition: boolean;
+    /** Let the chat centre the map on a grid clicked in a message (needs the map-links module on the chat server) */
+    mapLinks: boolean;
     language: Language;
     /** Optional line shown in the help box, e.g. who to contact */
     note: string;
@@ -56,7 +58,7 @@ export type ConfigResult =
     | { ok: true; config: ChatConfig }
     | { ok: false; errors: ConfigError[] };
 
-const KNOWN = new Set(['schema', 'name', 'chatUrl', 'allow', 'window', 'copyPosition', 'language', 'note']);
+const KNOWN = new Set(['schema', 'name', 'chatUrl', 'allow', 'window', 'copyPosition', 'mapLinks', 'language', 'note']);
 const DEFAULT_ALLOW: Feature[] = ['microphone', 'clipboard-write', 'fullscreen'];
 
 // C0 controls, DEL, C1 controls, and the bidirectional overrides used to disguise text
@@ -119,7 +121,7 @@ export function validateConfig(input: unknown): ConfigResult {
         }
     }
 
-    for (const key of ['window', 'copyPosition'] as const) {
+    for (const key of ['window', 'copyPosition', 'mapLinks'] as const) {
         if (raw[key] !== undefined && typeof raw[key] !== 'boolean') errors.push({ code: 'type', field: key });
     }
 
@@ -145,6 +147,7 @@ export function validateConfig(input: unknown): ConfigResult {
             allow,
             window: raw.window !== false,
             copyPosition: raw.copyPosition !== false,
+            mapLinks: raw.mapLinks !== false,
             language: (raw.language as Language | undefined) ?? 'auto',
             note
         }
@@ -174,6 +177,7 @@ export function serializeConfig(config: ChatConfig): string {
         allow: config.allow,
         window: config.window,
         copyPosition: config.copyPosition,
+        mapLinks: config.mapLinks,
         language: config.language,
         note: config.note
     }, null, 4) + '\n';

@@ -61,3 +61,65 @@ document.body.appendChild(f);
 The chat should appear in the corner. An empty box plus a console message
 naming `frame-ancestors`, `X-Frame-Options` or `frame-src` tells which side
 still blocks it.
+
+## 4. Clickable grids in messages (optional)
+
+With the map-links module on the chat server, an MGRS grid or a coordinate
+pair in a message gets a button under it. A click centres the CloudTAK map
+there and rings the spot for half a minute.
+
+The module is an [Element Web module](https://github.com/element-hq/element-web/blob/develop/docs/modules.md):
+one file that Element loads at start, through its supported module interface
+(version 2). Element itself is not modified. In a normal browser tab the
+module does nothing; it only acts when the chat is framed.
+
+1. Take `element-web-module-map-links-<version>.js` from the release, compare
+   it with `SHA256SUMS`, and put it next to Element's files:
+
+   ```sh
+   install -D -m 644 element-web-module-map-links-<version>.js /var/www/element/modules/map-links/index.js
+   ```
+
+   If each Element release sits in its own folder, keep the module outside it
+   and point the web server at it, so an Element update does not remove it:
+
+   ```nginx
+   location /modules/ { alias /var/www/element-modules/; add_header Cache-Control "no-cache"; }
+   ```
+
+2. In Element's `config.json` add the module and the address of your CloudTAK:
+
+   ```json
+   "modules": ["/modules/map-links/index.js?v=<version>"],
+   "cloudtak_map_links": { "map_origins": ["https://map.example.org"] }
+   ```
+
+   The `?v=` part is there for caches: browsers and any CDN in front of the
+   chat may keep a script for hours whatever the web server says, so change
+   it every time you replace the file.
+
+   `map_origins` are the only pages a click is sent to. List full `https`
+   origins, no paths and no wildcards; with none listed the module stays off.
+
+3. Reload the chat **at once** and check that it starts. Element refuses to
+   start when a listed module cannot be loaded, so keep the previous
+   `config.json` at hand; removing the `modules` line brings the chat back.
+
+What counts as a position:
+
+| Written in a message | Example |
+| --- | --- |
+| MGRS in capitals, 100 m precision or finer, with or without spaces | `31U DQ 48250 11951`, `31UDQ4825011951`, `31UDQ482119` |
+| Latitude and longitude with at least four decimals | `48.85837, 2.29448` (what "copy map centre position" produces) |
+
+Lower-case grids and grids coarser than 100 m are left alone on purpose:
+ordinary text such as "12 lat 2020" would otherwise become a grid. At most six
+buttons per message.
+
+When you update Element, check the release notes for the module interface.
+The module declares that it needs version 2; an Element with interface
+version 3 will refuse to start until the module is updated or its line is
+removed from `config.json`.
+
+To switch the feature off for one CloudTAK without touching the chat server,
+set `"mapLinks": false` in the plugin's configuration file.
