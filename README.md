@@ -10,7 +10,7 @@ or passwords.
 One small configuration file tells the plugin which chat to show. Upload it in
 the plugin's settings page; download it from there to keep or pass on.
 
-Status: 0.3.1. Tested against stand-ins for CloudTAK and Element Web, and run
+Status: 0.4.3. Tested against stand-ins for CloudTAK and Element Web, and run
 on one live deployment (CloudTAK 14.2.0, Element Web 1.12.37). CloudTAK marks its plugin
 interface as beta, and Element marks the message part of its module interface as alpha.
 
