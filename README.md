@@ -7,22 +7,39 @@ compatible one) in a frame, so rooms, end-to-end encryption and your login
 work exactly as they do in the browser. The plugin never sees messages, keys
 or passwords.
 
-One small configuration file tells the plugin which chat to show. Upload it in
-the plugin's settings page; download it from there to keep or pass on.
+Setting it up takes a name and your chat's address, entered in a form in the
+plugin's settings page. The same settings can be downloaded as one small file,
+to keep or to upload elsewhere.
+
+With an optional small module on the chat server, a grid or coordinates in a
+message get a button that centres the map there, and CloudTAK shows how many
+rooms have new messages and can notify you about them.
 
 Status: 0.4.3. Tested against stand-ins for CloudTAK and Element Web, and run
 on one live deployment (CloudTAK 14.2.0, Element Web 1.12.37). CloudTAK marks its plugin
 interface as beta, and Element marks the message part of its module interface as alpha.
+What changed in each version: [CHANGELOG.md](CHANGELOG.md).
+
+## What you need
+
+| | |
+| --- | --- |
+| CloudTAK | 14.2 or newer |
+| Chat | A Matrix web client you host yourself and can add one response header to; tested with Element Web 1.12 |
+| For map buttons, unread count and notifications | The map-links module on the chat server (one file and two entries in Element's configuration); needs Element Web with module support |
 
 ## What users get
 
 | Where | What |
 | --- | --- |
 | Main menu | An entry with the name from your configuration: the chat in the right-hand panel |
-| Bottom bar | A button that opens or closes the chat as a floating window, with the number of rooms that have new messages (needs the optional module) |
+| Bottom bar | A button that opens or closes the chat as a floating window. With the module: the number of rooms that have new messages |
 | Chat toolbar | Reload, open in a new tab, copy the map-centre position, move to window, help |
-| Under a message with a grid or coordinates | A button that centres the map there (needs the optional module on the chat server) |
-| Settings (slider icon in the panel) | Current configuration, upload, download, remove; each person's own switch for notifications about new messages |
+| Under a message with a grid or coordinates | With the module: a button that centres the map there and marks the spot. Works for MGRS grids and decimal coordinates, typed or pasted from ATAK |
+| Notifications | With the module: each person can switch on "Tell me about new chat messages". The chat then stays loaded while CloudTAK is open, and a browser notification appears when new messages arrive while the chat is out of sight |
+| Settings (slider icon in the panel) | The configuration in force; set up or edit in a form, upload, download, remove; the notification switch |
+
+The chat keeps its place when you move it between the panel and the window.
 
 English and Polish; the language follows the browser unless the configuration fixes it.
 
@@ -37,8 +54,17 @@ English and Polish; the language follows the browser unless the configuration fi
 5. Open the plugin, press **Set up here**, enter a name and your chat's address,
    review, confirm. Or upload a configuration file instead
    (copy [configs/example.json](configs/example.json)); both lead to the same result.
-6. Optional: clickable grids. Add the map-links module to your chat server,
-   [docs/server-setup.md](docs/server-setup.md) section 4.
+6. Optional: map buttons, unread count and notifications. Add the map-links
+   module (`element-web-module-map-links-<version>.js` from the same release)
+   to your chat server, [docs/server-setup.md](docs/server-setup.md) sections 4 and 5.
+7. Optional, each user: switch on notifications in the plugin's settings page,
+   or set `"notifications": true` in the configuration to make that the
+   default; see [docs/configuration.md](docs/configuration.md#notifications).
+
+Updating: upload the new plugin file over the old one and replace the module
+file on the chat server. Plugin and module carry the same version number; a
+newer one of either works with an older one of the other, without the features
+the older side does not know.
 
 ## Where the configuration is kept
 
@@ -54,6 +80,10 @@ your own configuration file outside this repository:
 ```sh
 PLUGIN_CONFIG=/path/to/your-config.json npm run build
 ```
+
+A site build can also add its own ways of notifying people, for example
+through a system of your own, with `PLUGIN_EXTENSION`; see
+[docs/configuration.md](docs/configuration.md#cloudtaks-bell).
 
 The file format is described in [docs/configuration.md](docs/configuration.md).
 
@@ -86,7 +116,7 @@ npm run build:site && npm run test:site    # site build, example configuration
 ```
 
 `npm test` loads the built bundle the way CloudTAK does and drives it through
-setup, upload, refusal and both storage places.
+setup, upload, refusal, both storage places, map requests and notifications.
 
 The chat-server module is its own small package:
 

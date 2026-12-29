@@ -130,3 +130,11 @@ test('texts: language from the file wins over the browser; both languages have t
     assert.deepEqual(Object.keys(pl.features).sort(), Object.keys(en.features).sort());
     assert.equal(describeError(en, { code: 'unknownKey', field: 'token' }), 'Unknown setting: token.');
 });
+
+test('the README states the version that is being built', () => {
+    const { version } = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+    const module = JSON.parse(fs.readFileSync('element-module/package.json', 'utf8')).version;
+    assert.equal(module, version, 'plugin and module carry the same version number');
+    assert.match(fs.readFileSync('README.md', 'utf8'), new RegExp(`^Status: ${version.replaceAll('.', '\\.')}\\.`, 'm'));
+    assert.match(fs.readFileSync('CHANGELOG.md', 'utf8'), new RegExp(`^## ${version.replaceAll('.', '\\.')}$`, 'm'));
+});
