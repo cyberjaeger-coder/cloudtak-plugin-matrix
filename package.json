@@ -3,7 +3,7 @@
     "version": "0.4.0",
     "private": true,
     "type": "module",
-    "description": "Matrix chat (Element or another web client) next to the map in CloudTAK, set up with a configuration file",
+    "description": "Matrix chat (Element or another web client) next to the map in CloudTAK, set up in its settings page or with a configuration file",
     "homepage": "https://github.com/cyberjaeger-coder/cloudtak-plugin-matrix",
     "license": "AGPL-3.0-only",
     "main": "index.ts",
