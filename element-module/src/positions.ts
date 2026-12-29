@@ -53,6 +53,9 @@ function inRange(lat: number, lon: number): boolean {
 /** Positions in the order they appear in the text, each once, at most MAX_POSITIONS */
 export function findPositions(text: string): Position[] {
     if (text.length > MAX_TEXT) text = text.slice(0, MAX_TEXT);
+    // Coordinates copied out of ATAK carry invisible direction marks between their parts
+    // (U+200E), and text pasted from other apps non-breaking or thin spaces, or two in a row
+    text = text.replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '').replace(/[\p{Zs}\t]+/gu, ' ');
 
     const found: Array<{ at: number; position: Position }> = [];
     for (const [pattern, read] of [[MGRS, fromMgrs], [LAT_LON, fromLatLon]] as const) {

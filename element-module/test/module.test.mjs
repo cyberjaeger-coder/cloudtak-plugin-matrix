@@ -13,12 +13,18 @@ const React = {
 };
 
 /** Load a fresh copy of the module into a page that is framed (or not) */
-async function load({ framed = true, config = { map_origins: [MAP] }, language = 'en' } = {}) {
+async function load({ framed = true, config = { map_origins: [MAP] }, language = 'en', title = 'Element' } = {}) {
     const posted = [];
     const parent = { postMessage: (message, origin) => posted.push({ message, origin }) };
     const page = { React };
     page.parent = framed ? parent : page;
     globalThis.window = page;
+
+    // The page's title, and a stand-in for the observer that watches it
+    const watchers = [];
+    globalThis.document = { title, head: {} };
+    globalThis.MutationObserver = class { constructor(run) { this.run = run; } observe() { watchers.push(this.run); } };
+    const retitle = (next) => { globalThis.document.title = next; for (const run of watchers) run(); };
 
     const file = `dist/.test-${process.pid}-${Math.random().toString(36).slice(2)}.mjs`;
     fs.writeFileSync(file, fs.readFileSync('dist/index.js'));
@@ -36,7 +42,9 @@ async function load({ framed = true, config = { map_origins: [MAP] }, language =
         customComponents: { registerMessageRenderer: (filter, render, hints) => renderers.push({ filter, render, hints }) }
     };
     await new exports.default(api).load();
-    return { exports, renderers, posted };
+    // posted: everything sent to the framing page; clicks: the map requests among it
+    const clicks = () => posted.filter((p) => p.message.type === exports.MESSAGE_TYPE);
+    return { exports, renderers, posted, clicks, retitle };
 }
 
 const message = (body, extra = {}) => ({
@@ -74,7 +82,7 @@ test('ordinary text is not a position', async () => {
 });
 
 test('a message with a position keeps its normal rendering and gains a button', async () => {
-    const { renderers, posted, exports } = await load();
+    const { renderers, clicks, exports } = await load();
     assert.equal(renderers.length, 1);
     const { filter, render, hints } = renderers[0];
     assert.equal(hints, undefined, 'no hints: editing and downloads stay as they are');
@@ -98,13 +106,13 @@ test('a message with a position keeps its normal rendering and gains a button', 
     assert.equal(button.children.at(-1).props.style.textOverflow, 'ellipsis');
 
     button.props.onClick();
-    assert.equal(posted.length, 1);
-    assert.equal(posted[0].origin, MAP);
-    assert.deepEqual(Object.keys(posted[0].message).sort(), ['label', 'lat', 'lon', 'type', 'v']);
-    assert.equal(posted[0].message.type, exports.MESSAGE_TYPE);
-    assert.equal(posted[0].message.v, 1);
-    assert.equal(posted[0].message.label, '31U DQ 48250 11951');
-    assert.ok(!JSON.stringify(posted[0].message).includes('Contact'), 'no message text leaves the chat');
+    assert.equal(clicks().length, 1);
+    assert.equal(clicks()[0].origin, MAP);
+    assert.deepEqual(Object.keys(clicks()[0].message).sort(), ['label', 'lat', 'lon', 'type', 'v']);
+    assert.equal(clicks()[0].message.type, exports.MESSAGE_TYPE);
+    assert.equal(clicks()[0].message.v, 1);
+    assert.equal(clicks()[0].message.label, '31U DQ 48250 11951');
+    assert.ok(!JSON.stringify(clicks()[0].message).includes('Contact'), 'no message text leaves the chat');
 
     // a message that would not normally be drawn has no original part
     const bare = render({ mxEvent: event }, undefined);
@@ -113,11 +121,11 @@ test('a message with a position keeps its normal rendering and gains a button', 
 });
 
 test('the click goes to every configured map address and nowhere else', async () => {
-    const { renderers, posted } = await load({ config: { map_origins: [MAP, 'https://map2.example.org/', 'http://plain.example.org', 'https://a.example.org/path', 'javascript:alert(1)', 5] } });
+    const { renderers, clicks } = await load({ config: { map_origins: [MAP, 'https://map2.example.org/', 'http://plain.example.org', 'https://a.example.org/path', 'javascript:alert(1)', 5] } });
     const event = message('48.85837, 2.29448');
     renderers[0].filter(event);
     buttons(renderers[0].render({ mxEvent: event }, () => null))[0].props.onClick();
-    assert.deepEqual(posted.map((p) => p.origin), [MAP, 'https://map2.example.org']);
+    assert.deepEqual(clicks().map((p) => p.origin), [MAP, 'https://map2.example.org']);
 });
 
 test('does nothing when the chat is not framed or no map address is configured', async () => {
@@ -145,4 +153,60 @@ test('the bundle is one self-contained file that reuses the page\'s React', () =
     const first = code.split('\n')[0];
     assert.ok(first.startsWith('/*!') && first.includes(pkg.license) && first.includes(pkg.homepage), first);
     assert.equal(pkg.license, 'AGPL-3.0-only');
+});
+
+test('unread rooms are read from the title, before the room name only', async () => {
+    const { exports } = await load();
+    const cases = {
+        'Element': 0,
+        'Element [3]': 3,
+        'Element [3] | Operations': 3,
+        'Element [12] | Team [7] notes': 12,
+        'Element  | Team [7]': 0,
+        'Element * | Operations': 0,
+        'Element [Offline] [2] | Operations': 2,
+        'Element [Offline] ': 0,
+        'Element [x]': 0,
+        '': 0
+    };
+    for (const [title, rooms] of Object.entries(cases)) assert.equal(exports.unreadRooms(title), rooms, title);
+});
+
+test('the unread count is reported at start and at each change, as a number only', async () => {
+    const { posted, retitle } = await load({ title: 'Element [2] | Operations' });
+    assert.deepEqual(posted, [{ message: { type: 'cloudtak-matrix-chat/unread', v: 1, rooms: 2 }, origin: MAP }]);
+
+    retitle('Element [2] | Another room');          // same count: nothing new to say
+    assert.equal(posted.length, 1);
+    retitle('Element [3] | Another room');
+    retitle('Element  | Another room');
+    assert.deepEqual(posted.slice(1).map((p) => p.message.rooms), [3, 0]);
+    for (const { message, origin } of posted) {
+        assert.deepEqual(Object.keys(message), ['type', 'v', 'rooms']);
+        assert.equal(origin, MAP);
+    }
+});
+
+test('no unread report when switched off, not framed, or no address is configured', async () => {
+    for (const options of [
+        { config: { map_origins: [MAP], report_unread: false } },
+        { framed: false },
+        { config: {} }
+    ]) {
+        const { posted, retitle } = await load({ ...options, title: 'Element [4]' });
+        retitle('Element [5]');
+        assert.deepEqual(posted, [], JSON.stringify(options));
+    }
+});
+
+test('a grid is found whatever kind of space separates its parts', async () => {
+    const { exports } = await load();
+    for (const space of [' ', '\u00a0', '\u202f', '\u2009', '  ', '\t']) {
+        const found = exports.findPositions(`31U${space}DQ${space}48250${space}11951`);
+        assert.deepEqual(found.map((p) => p.label), ['31U DQ 48250 11951'], JSON.stringify(space));
+    }
+    assert.deepEqual(exports.findPositions('`31U DQ 48250 11951`').map((p) => p.label), ['31U DQ 48250 11951'], 'inside code marks');
+    // as ATAK writes a grid: a left-to-right mark after each part
+    assert.deepEqual(exports.findPositions('31U\u200e DQ\u200e 48250 11951\u200e').map((p) => p.label), ['31U DQ 48250 11951']);
+    assert.deepEqual(exports.findPositions('31U\u200e DQ\u200e 48250\u200e 11951').map((p) => p.label), ['31U DQ 48250 11951']);
 });

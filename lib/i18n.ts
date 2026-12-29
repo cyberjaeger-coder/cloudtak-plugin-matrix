@@ -46,9 +46,16 @@ const en = {
     option: {
         window: 'Offer the chat in a window over the map',
         copyPosition: 'Offer "copy map centre position"',
-        mapLinks: 'Let a grid clicked in the chat centre the map'
+        mapLinks: 'Let a grid clicked in the chat centre the map',
+        notifications: 'Tell people about new chat messages (each person can switch it off)'
     } as Record<string, string>,
-    mapLinksHint: 'Clickable grids need the map-links module on the chat server.',
+    mapLinksHint: 'Clickable grids and notifications need the map-links module on the chat server.',
+    unreadRooms: 'Rooms with new messages',
+    notifyTitle: 'Notifications',
+    notify: 'Tell me about new chat messages',
+    notifyHint: 'The chat then stays loaded while CloudTAK is open. A chat tab open in this browser at the same time will say it is open in another window.',
+    notifyBlocked: 'Browser notifications are blocked for this site, so only the number on the chat button shows. Allow them in the browser\'s site settings.',
+    notifyUnsupported: 'This browser has no notifications; the number on the chat button still shows.',
     language: 'Language',
     languages: { auto: 'Same as the browser', en: 'English', pl: 'Polski' } as Record<string, string>,
     note: 'Line for the help box, such as who to contact (optional)',
@@ -141,9 +148,16 @@ const pl: typeof en = {
     option: {
         window: 'Czat w oknie nad mapą',
         copyPosition: 'Przycisk „Kopiuj pozycję środka mapy”',
-        mapLinks: 'Kliknięcie siatki w czacie centruje mapę'
+        mapLinks: 'Kliknięcie siatki w czacie centruje mapę',
+        notifications: 'Powiadamiaj o nowych wiadomościach na czacie (każdy może to wyłączyć)'
     },
-    mapLinksHint: 'Klikalne siatki wymagają modułu map-links na serwerze czatu.',
+    mapLinksHint: 'Klikalne siatki i powiadomienia wymagają modułu map-links na serwerze czatu.',
+    unreadRooms: 'Pokoje z nowymi wiadomościami',
+    notifyTitle: 'Powiadomienia',
+    notify: 'Powiadamiaj mnie o nowych wiadomościach na czacie',
+    notifyHint: 'Czat pozostaje wtedy wczytany, dopóki CloudTAK jest otwarty. Karta czatu otwarta w tej przeglądarce w tym samym czasie pokaże komunikat, że czat jest otwarty w innym oknie.',
+    notifyBlocked: 'Powiadomienia przeglądarki są dla tej strony zablokowane, więc widać tylko liczbę na przycisku czatu. Zezwól na nie w ustawieniach strony w przeglądarce.',
+    notifyUnsupported: 'Ta przeglądarka nie ma powiadomień; liczba na przycisku czatu nadal się pokazuje.',
     language: 'Język',
     languages: { auto: 'Jak w przeglądarce', en: 'English', pl: 'Polski' },
     note: 'Wiersz do okna pomocy, np. do kogo się zgłosić (opcjonalnie)',

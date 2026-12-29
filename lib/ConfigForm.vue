@@ -173,7 +173,7 @@ import { FEATURES, LANGUAGES, draftOf, validateConfig } from './config.ts';
 import type { ChatConfig, ConfigError } from './config.ts';
 import { useT, describeError } from './i18n.ts';
 
-const OPTIONS = ['window', 'copyPosition', 'mapLinks'] as const;
+const OPTIONS = ['window', 'copyPosition', 'mapLinks', 'notifications'] as const;
 
 const props = defineProps({
     initial: {

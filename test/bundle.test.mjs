@@ -47,9 +47,14 @@ async function fresh() {
 }
 
 function fakeApi({ settings } = {}) {
-    const calls = { routes: [], menu: new Map(), bar: new Map(), floats: new Map(), menuAdds: 0, flights: [], marks: new Map() };
+    const calls = { routes: [], menu: new Map(), bar: new Map(), floats: new Map(), menuAdds: 0, flights: [], marks: new Map(), pushed: [] };
     const api = {
         calls,
+        // CloudTAK's router: plugin routes sit under the menu
+        router: {
+            resolve: ({ name }) => ({ fullPath: `/menu/${calls.routes.find((r) => r.route.name === name).route.path}` }),
+            push: (to) => { calls.pushed.push(to); return Promise.resolve(); }
+        },
         routes: { add: (route, parent) => calls.routes.push({ route, parent }) },
         menu: { add: (item) => { calls.menuAdds++; calls.menu.set(item.key, item); }, remove: (key) => calls.menu.delete(key) },
         bottomBar: { add: (item) => calls.bar.set(item.key, item), remove: (key) => calls.bar.delete(key) },
@@ -101,6 +106,13 @@ function mount(component, selector, props) {
 const tick = () => new Promise((resolve) => setTimeout(resolve, 15));
 const $ = (selector) => document.querySelector(selector);
 const menuLabel = (api) => [...api.calls.menu.values()][0]?.label;
+
+const FRAME = 'iframe[data-role=plugin-matrix-chat-frame]';
+/** The chat's frame, if it is showing in the view under `selector` (the frame itself lives under <body>) */
+const chatIn = (selector) => {
+    const frame = $(FRAME);
+    return frame && frame.dataset.place === 'view' && $(`${selector} [data-role=chat-slot]`) ? frame : null;
+};
 
 async function start(options) {
     const Plugin = await fresh();
@@ -154,7 +166,7 @@ test('not configured: menu entry is generic, no window button, panel asks for a 
 
     assert.equal(menuLabel(api), 'Chat');
     assert.equal(api.calls.bar.size, 0);
-    assert.equal($('#panel iframe'), null);
+    assert.equal(chatIn('#panel'), null);
     assert.match($('#panel [data-role=setup]').textContent, /kept in this browser only/);
 
     plugin.openWindow();
@@ -167,7 +179,7 @@ test('upload on CloudTAK without server settings: confirm step, then kept in thi
 
     await upload(SAMPLE);
     assert.equal(localStorage.length, 0, 'nothing is stored before the person confirms');
-    assert.equal($('#panel iframe'), null);
+    assert.equal(chatIn('#panel'), null);
     assert.match($('#panel [data-role=address]').textContent, /^element\.example\.org$/);
     assert.match($('#panel').textContent, /Continue only if you trust it/);
 
@@ -178,7 +190,7 @@ test('upload on CloudTAK without server settings: confirm step, then kept in thi
     assert.equal(menuLabel(api), 'Team Chat', 'menu entry follows the configured name');
     assert.equal(api.calls.bar.size, 1, 'window button appears');
 
-    const frame = $('#panel iframe');
+    const frame = chatIn('#panel');
     assert.equal(frame.getAttribute('src'), 'https://element.example.org/');
     assert.equal(frame.getAttribute('allow'), 'microphone; clipboard-write; fullscreen');
     assert.ok(!frame.getAttribute('sandbox').includes('allow-top-navigation'));
@@ -254,11 +266,11 @@ test('settings form: set up without a file, through the same confirmation, then 
     assert.deepEqual(JSON.parse(localStorage.getItem('cloudtak-plugin-matrix-chat:config')), {
         schema: 1, name: 'Team Chat', chatUrl: 'https://element.example.org/',
         allow: ['microphone', 'camera', 'clipboard-write', 'fullscreen'],
-        window: true, copyPosition: true, mapLinks: false, language: 'pl', note: 'Ask the duty admin.'
+        window: true, copyPosition: true, mapLinks: false, notifications: false, language: 'pl', note: 'Ask the duty admin.'
     });
     assert.equal(menuLabel(api), 'Team Chat');
-    assert.equal($('#panel iframe').getAttribute('src'), 'https://element.example.org/');
-    assert.equal($('#panel iframe').getAttribute('allow'), 'microphone; camera; clipboard-write; fullscreen');
+    assert.equal(chatIn('#panel').getAttribute('src'), 'https://element.example.org/');
+    assert.equal(chatIn('#panel').getAttribute('allow'), 'microphone; camera; clipboard-write; fullscreen');
     panel.unmount();
 });
 
@@ -344,7 +356,7 @@ test('settings form on CloudTAK with server settings: an administrator saves for
             assert.equal(settings.data.size, 0);
             assert.match($('#panel [role=status]').textContent, /server refused the change/);
             assert.equal($('#panel [data-field=name]').value, 'Team Chat', 'the form is still there with what was typed');
-            assert.equal($('#panel iframe'), null);
+            assert.equal(chatIn('#panel'), null);
         }
         panel.unmount();
     }
@@ -357,7 +369,7 @@ test('cancel at the confirm step changes nothing', { skip: EMBEDDED !== null }, 
     await tick();
     assert.equal(localStorage.length, 0);
     assert.equal(menuLabel(api), 'Chat');
-    assert.equal($('#panel iframe'), null);
+    assert.equal(chatIn('#panel'), null);
     panel.unmount();
 });
 
@@ -375,7 +387,7 @@ test('bad files are refused with reasons and never reach storage or the frame', 
         assert.ok($('#panel [data-role=errors]').textContent.length > 10, `${label}: reason shown`);
         assert.equal($('#panel [data-action=apply]'), null, `${label}: nothing to confirm`);
         assert.equal(localStorage.length, 0, `${label}: nothing stored`);
-        assert.equal($('#panel iframe'), null, `${label}: no frame`);
+        assert.equal(chatIn('#panel'), null, `${label}: no frame`);
     }
     panel.unmount();
 });
@@ -401,7 +413,7 @@ test('tampered browser storage is ignored on the next start', { skip: EMBEDDED !
     const panel = mount(api.calls.routes[0].route.component, '#panel');
     await tick();
     assert.equal(menuLabel(api), 'Chat');
-    assert.equal($('#panel iframe'), null);
+    assert.equal(chatIn('#panel'), null);
     panel.unmount();
 });
 
@@ -456,7 +468,7 @@ test('CloudTAK with server settings: a non-administrator is refused and nothing 
     assert.equal(settings.data.size, 0);
     assert.equal(localStorage.length, 0, 'no silent fallback to browser storage');
     assert.equal(menuLabel(api), 'Chat');
-    assert.equal($('#panel iframe'), null);
+    assert.equal(chatIn('#panel'), null);
     panel.unmount();
 });
 
@@ -480,7 +492,7 @@ test('site build: works with no setup, and the configuration cannot be replaced 
 
     assert.equal(menuLabel(api), EMBEDDED.name);
     assert.equal(api.calls.bar.size, EMBEDDED.window ? 1 : 0);
-    assert.equal($('#panel iframe').getAttribute('src'), EMBEDDED.chatUrl);
+    assert.equal(chatIn('#panel').getAttribute('src'), EMBEDDED.chatUrl);
 
     $('#panel [data-action=settings]').click();
     await tick();
@@ -525,22 +537,24 @@ test('panel, floating window and toolbar work with a configuration in force', as
     assert.equal(clipboard, '48.85837, 2.29448');
 
     // Reload replaces the frame element
-    const before = $('#panel iframe');
+    const before = chatIn('#panel');
     $('#panel [title="Reload chat"]').click();
     await tick();
-    assert.notEqual($('#panel iframe'), before);
+    assert.notEqual(chatIn('#panel'), before);
 
     // Move to window: one live frame only
+    const moved = chatIn('#panel');
     $('#panel [title="Move to a window over the map"]').click();
     assert.equal(api.calls.floats.size, 1);
     const pane = [...api.calls.floats.values()][0];
     const float = mount(pane.component, '#float', pane.props);
     await tick();
-    assert.ok($('#float iframe'));
-    assert.equal($('#panel iframe'), null);
+    assert.equal(chatIn('#float'), moved, 'the same frame, not a second one: the chat does not start over');
+    assert.equal(chatIn('#panel'), null);
     float.unmount();
     await tick();
-    assert.ok($('#panel iframe'));
+    assert.equal(chatIn('#panel'), moved);
+    assert.equal(document.querySelectorAll(FRAME).length, 1);
 
     // Bottom-bar button toggles the window
     const bar = mount([...api.calls.bar.values()][0].component, '#bar');
@@ -573,7 +587,7 @@ function post(data, { origin, source }) {
 test('a "show on the map" request from the chat frame moves the map; anything else is ignored', async () => {
     const settings = serverSettings({ admin: true, initial: JSON.parse(SAMPLE) });
     const { api, panel } = await start({ settings });
-    const chat = { origin: new URL(JSON.parse(SAMPLE).chatUrl).origin, source: $('#panel iframe').contentWindow };
+    const chat = { origin: new URL(JSON.parse(SAMPLE).chatUrl).origin, source: chatIn('#panel').contentWindow };
     const focus = { type: 'cloudtak-matrix-chat/focus', v: 1, lat: 48.85837, lon: 2.29448, label: '31U DQ 48250 11951' };
     assert.ok(chat.source, 'the frame has a window');
 
@@ -610,6 +624,8 @@ test('a "show on the map" request from the chat frame moves the map; anything el
 
     // leaving the chat takes the mark off the map and stops listening
     panel.unmount();
+    await tick();
+    assert.equal($(FRAME), null, 'nobody asked to be told about messages: the chat is not kept loaded');
     assert.equal(api.calls.marks.size, 0);
     post(focus, chat);
     assert.equal(api.calls.flights.length, 2);
@@ -622,10 +638,173 @@ test('features switched off in the file are not offered', async () => {
     assert.equal(api.calls.bar.size, 0);
     assert.equal($('#panel [title="Copy map centre position"]'), null);
     assert.equal($('#panel [title="Move to a window over the map"]'), null);
-    assert.equal($('#panel iframe').getAttribute('allow'), '');
-    post({ type: 'cloudtak-matrix-chat/focus', v: 1, lat: 50, lon: 19, label: 'x' }, { origin: new URL(config.chatUrl).origin, source: $('#panel iframe').contentWindow });
+    assert.equal(chatIn('#panel').getAttribute('allow'), '');
+    post({ type: 'cloudtak-matrix-chat/focus', v: 1, lat: 50, lon: 19, label: 'x' }, { origin: new URL(config.chatUrl).origin, source: chatIn('#panel').contentWindow });
     assert.equal(api.calls.flights.length, 0);
     plugin.openWindow();
     assert.equal(api.calls.floats.size, 0);
     panel.unmount();
+});
+
+/** A browser Notification stand-in that remembers what was shown */
+function fakeNotifications(t, permission) {
+    const shown = [];
+    class Notification {
+        static permission = permission;
+        static asked = 0;
+        static requestPermission = async () => { Notification.asked++; Notification.permission = 'granted'; return 'granted'; };
+        constructor(title, options) { Object.assign(this, { title, body: options.body, closed: false }); shown.push(this); }
+        close() { this.closed = true; }
+    }
+    globalThis.Notification = Notification;
+    t.after(() => { delete globalThis.Notification; });
+    return { shown, Notification };
+}
+
+/** Make the page look (or not) like the person is in front of it */
+function lookingAt(t, yes) {
+    const hasFocus = document.hasFocus;
+    Object.defineProperty(document, 'visibilityState', { value: yes ? 'visible' : 'hidden', configurable: true });
+    document.hasFocus = () => yes;
+    t.after(() => { delete document.visibilityState; document.hasFocus = hasFocus; });
+}
+
+const unread = (rooms) => ({ type: 'cloudtak-matrix-chat/unread', v: 1, rooms });
+
+test('the chat reports its unread rooms: a number on the button, and only from the chat itself', async (t) => {
+    fakeNotifications(t, 'granted');
+    const settings = serverSettings({ admin: true, initial: JSON.parse(SAMPLE) });
+    const { api } = await start({ settings });
+    mount([...api.calls.bar.values()][0].component, '#bar');
+    await tick();
+    const chat = { origin: new URL(JSON.parse(SAMPLE).chatUrl).origin, source: chatIn('#panel').contentWindow };
+    assert.equal($('#bar [data-role=unread]'), null);
+
+    post(unread(3), chat);
+    await tick();
+    assert.equal($('#bar [data-role=unread]').textContent, '3');
+    assert.match($('#bar [role=button]').getAttribute('title'), /Rooms with new messages: 3/);
+
+    const refused = [
+        [unread(7), { ...chat, origin: 'https://evil.example' }],
+        [unread(7), { ...chat, source: window }],
+        [{ ...unread(7), v: 2 }, chat],
+        [{ ...unread(7), text: 'hello' }, chat],
+        [unread(-1), chat], [unread(1.5), chat], [unread('7'), chat], [unread(100000), chat]
+    ];
+    for (const [data, from] of refused) post(data, from);
+    await tick();
+    assert.equal($('#bar [data-role=unread]').textContent, '3');
+
+    post(unread(150), chat);
+    await tick();
+    assert.equal($('#bar [data-role=unread]').textContent, '99+');
+    post(unread(0), chat);
+    await tick();
+    assert.equal($('#bar [data-role=unread]'), null);
+});
+
+test('switched on, the chat stays loaded without a view and tells the person; in sight it stays quiet', async (t) => {
+    const { shown } = fakeNotifications(t, 'granted');
+    const settings = serverSettings({ admin: true, initial: { ...JSON.parse(SAMPLE), notifications: true } });
+    const { api, panel } = await start({ settings });
+    const frame = chatIn('#panel');
+    const chat = { origin: new URL(JSON.parse(SAMPLE).chatUrl).origin, source: frame.contentWindow };
+
+    // looking at the chat: the number changes, nobody is interrupted
+    lookingAt(t, true);
+    post(unread(1), chat);
+    assert.equal(shown.length, 0);
+
+    // panel closed: the same frame stays, out of sight
+    panel.unmount();
+    await tick();
+    assert.equal($(FRAME), frame);
+    assert.equal(frame.dataset.place, 'away');
+    assert.match(frame.getAttribute('style'), /visibility: hidden/);
+
+    post(unread(2), chat);
+    assert.deepEqual(shown.map((n) => [n.title, n.body]), [['Team Chat', 'Rooms with new messages: 2']]);
+    shown[0].onclick();
+    assert.deepEqual(api.calls.pushed, [`/menu/${api.calls.routes[0].route.path}`], 'a click leads to the chat panel');
+    post(unread(2), chat);                          // nothing new
+    post(unread(1), chat);                          // fewer: nothing to announce
+    assert.equal(shown.length, 1);
+    post(unread(3), chat);
+    assert.equal(shown.length, 2);
+    assert.equal(shown[0].closed, true, 'one notification at a time');
+    assert.ok(!JSON.stringify(shown).includes('@'), 'a count, never who wrote or what');
+
+    // everything read: the notification goes away
+    post(unread(0), chat);
+    assert.equal(shown[1].closed, true);
+
+    // opening the chat again finds it as it was, and clears what was shown
+    post(unread(4), chat);
+    assert.equal(shown.length, 3);
+    mount(api.calls.routes[0].route.component, '#panel');
+    await tick();
+    assert.equal(chatIn('#panel'), frame, 'the chat did not start over');
+    assert.equal(shown[2].closed, true);
+});
+
+test('being told is each person\'s own switch: it starts from the configuration and is kept in the browser', async (t) => {
+    const { shown, Notification } = fakeNotifications(t, 'default');
+    const settings = serverSettings({ admin: true, initial: JSON.parse(SAMPLE) });
+    const { api, panel } = await start({ settings });
+    const chat = { origin: new URL(JSON.parse(SAMPLE).chatUrl).origin, source: chatIn('#panel').contentWindow };
+
+    $('#panel [data-action=settings]').click();
+    await tick();
+    const box = $('#panel [data-field=notify]');
+    assert.equal(box.checked, false, 'off unless the configuration says otherwise');
+    assert.equal(Notification.asked, 0);
+
+    box.checked = true;
+    box.dispatchEvent(new Event('change'));
+    await tick();
+    assert.equal(localStorage.getItem('cloudtak-plugin-matrix-chat:notify'), '1');
+    assert.equal(Notification.asked, 1, 'the browser is asked when the person switches it on');
+
+    panel.unmount();
+    await tick();
+    assert.ok($(FRAME), 'the chat stays loaded');
+    post(unread(1), { ...chat, source: $(FRAME).contentWindow });
+    assert.equal(shown.length, 1);
+
+    // switched off again: the notification is withdrawn and the chat is no longer kept
+    const again = mount(api.calls.routes[0].route.component, '#panel');
+    await tick();
+    $('#panel [data-action=settings]').click();
+    await tick();
+    const off = $('#panel [data-field=notify]');
+    assert.equal(off.checked, true);
+    off.checked = false;
+    off.dispatchEvent(new Event('change'));
+    await tick();
+    assert.equal(localStorage.getItem('cloudtak-plugin-matrix-chat:notify'), '0');
+    assert.equal(shown[0].closed, true);
+    again.unmount();
+    await tick();
+    assert.equal($(FRAME), null);
+});
+
+test('blocked browser notifications are said plainly; the number on the button still works', async (t) => {
+    const { shown } = fakeNotifications(t, 'denied');
+    const settings = serverSettings({ admin: true, initial: { ...JSON.parse(SAMPLE), notifications: true } });
+    const { api, panel } = await start({ settings });
+    mount([...api.calls.bar.values()][0].component, '#bar');
+    const chat = { origin: new URL(JSON.parse(SAMPLE).chatUrl).origin, source: chatIn('#panel').contentWindow };
+
+    $('#panel [data-action=settings]').click();
+    await tick();
+    assert.equal($('#panel [data-field=notify]').checked, true, 'the configuration switched it on for everyone');
+    assert.match($('#panel [data-role=notify-warning]').textContent, /blocked for this site/);
+
+    panel.unmount();
+    await tick();
+    post(unread(2), chat);
+    await tick();
+    assert.equal(shown.length, 0);
+    assert.equal($('#bar [data-role=unread]').textContent, '2');
 });

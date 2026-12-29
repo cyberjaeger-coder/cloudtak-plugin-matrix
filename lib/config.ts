@@ -40,6 +40,8 @@ export interface ChatConfig {
     copyPosition: boolean;
     /** Let the chat centre the map on a grid clicked in a message (needs the map-links module on the chat server) */
     mapLinks: boolean;
+    /** Tell people about new chat messages unless they switch it off; keeps the chat loaded while CloudTAK is open */
+    notifications: boolean;
     language: Language;
     /** Optional line shown in the help box, e.g. who to contact */
     note: string;
@@ -58,7 +60,7 @@ export type ConfigResult =
     | { ok: true; config: ChatConfig }
     | { ok: false; errors: ConfigError[] };
 
-const KNOWN = new Set(['schema', 'name', 'chatUrl', 'allow', 'window', 'copyPosition', 'mapLinks', 'language', 'note']);
+const KNOWN = new Set(['schema', 'name', 'chatUrl', 'allow', 'window', 'copyPosition', 'mapLinks', 'notifications', 'language', 'note']);
 const DEFAULT_ALLOW: Feature[] = ['microphone', 'clipboard-write', 'fullscreen'];
 
 /** What the settings form starts from: a copy of the configuration in force, or the defaults */
@@ -73,6 +75,7 @@ export function draftOf(config: ChatConfig | null): ChatConfig {
         window: true,
         copyPosition: true,
         mapLinks: true,
+        notifications: false,
         language: 'auto',
         note: ''
     };
@@ -138,7 +141,7 @@ export function validateConfig(input: unknown): ConfigResult {
         }
     }
 
-    for (const key of ['window', 'copyPosition', 'mapLinks'] as const) {
+    for (const key of ['window', 'copyPosition', 'mapLinks', 'notifications'] as const) {
         if (raw[key] !== undefined && typeof raw[key] !== 'boolean') errors.push({ code: 'type', field: key });
     }
 
@@ -165,6 +168,7 @@ export function validateConfig(input: unknown): ConfigResult {
             window: raw.window !== false,
             copyPosition: raw.copyPosition !== false,
             mapLinks: raw.mapLinks !== false,
+            notifications: raw.notifications === true,
             language: (raw.language as Language | undefined) ?? 'auto',
             note
         }
@@ -195,6 +199,7 @@ export function serializeConfig(config: ChatConfig): string {
         window: config.window,
         copyPosition: config.copyPosition,
         mapLinks: config.mapLinks,
+        notifications: config.notifications,
         language: config.language,
         note: config.note
     }, null, 4) + '\n';

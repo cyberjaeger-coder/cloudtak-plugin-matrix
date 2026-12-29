@@ -6,6 +6,7 @@
     "window": true,
     "copyPosition": true,
     "mapLinks": true,
+    "notifications": false,
     "language": "auto",
     "note": ""
 }

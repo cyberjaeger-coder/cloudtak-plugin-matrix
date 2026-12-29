@@ -19,10 +19,10 @@ interface as beta, and Element marks the message part of its module interface as
 | Where | What |
 | --- | --- |
 | Main menu | An entry with the name from your configuration: the chat in the right-hand panel |
-| Bottom bar | A button that opens or closes the chat as a floating window |
+| Bottom bar | A button that opens or closes the chat as a floating window, with the number of rooms that have new messages (needs the optional module) |
 | Chat toolbar | Reload, open in a new tab, copy the map-centre position, move to window, help |
 | Under a message with a grid or coordinates | A button that centres the map there (needs the optional module on the chat server) |
-| Settings (slider icon in the panel) | Current configuration, upload, download, remove |
+| Settings (slider icon in the panel) | Current configuration, upload, download, remove; each person's own switch for notifications about new messages |
 
 English and Polish; the language follows the browser unless the configuration fixes it.
 
@@ -67,8 +67,9 @@ The file format is described in [docs/configuration.md](docs/configuration.md).
 - The frame is sandboxed so the chat site cannot redirect the CloudTAK tab, and
   it gets only the browser features the configuration lists.
 - The plugin makes no network requests and stores no secrets.
-- From the chat it accepts one request, "show this position on the map": two
-  numbers and a short label, only from the chat's own address and frame.
+- From the chat it accepts two things, only from the chat's own address and
+  frame: "show this position on the map" (two numbers and a short label) and
+  "this many rooms have unread messages" (one number).
 - Installs come from a lock file with install scripts turned off; releases carry checksums.
 
 Details, limits and how to report a problem: [SECURITY.md](SECURITY.md).
@@ -97,11 +98,16 @@ npm run check && npm run build && npm test
 
 ## Limits
 
-- Chat and map sit side by side. They exchange two things only: "copy position"
-  (map to clipboard) and, with the module, "show on the map" (chat to map).
+- Chat and map sit side by side. They exchange three things only: "copy position"
+  (map to clipboard) and, with the module, "show on the map" and the number of
+  rooms with unread messages (chat to map).
+- Notifications say that there are new messages and in how many rooms, not
+  who wrote or what. They do not appear in CloudTAK's bell, which has no
+  interface for plugins yet.
 - Grids are recognised in capitals and at 100 m precision or finer.
 - Element allows one active window per browser session; with the chat open in
-  another tab, one of the two steps aside.
+  another tab, one of the two steps aside. With notifications switched on the
+  chat stays loaded inside CloudTAK, so this applies whenever CloudTAK is open.
 - A framed chat inside CloudTAK's phone apps is untested.
 - Sign-in happens in a normal tab, not in the frame.
 

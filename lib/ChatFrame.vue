@@ -10,7 +10,7 @@
             <IconButton
                 name='reload'
                 :title='t.reload'
-                @click='generation++'
+                @click='reload'
             />
             <IconButton
                 name='external'
@@ -77,30 +77,27 @@
                 v-text='config.note'
             />
         </ul>
-        <iframe
-            ref='frame'
-            :key='`${generation}:${config.chatUrl}`'
-            :src='config.chatUrl'
-            :title='config.name'
-            :allow='config.allow.join("; ")'
-            :sandbox='sandbox'
-            referrerpolicy='no-referrer'
+        <!-- the chat's frame lives under <body> and is laid over this slot: see host.ts -->
+        <div
+            ref='slot'
             class='flex-grow-1 w-100'
-            style='border: 0; min-height: 0'
+            style='min-height: 0'
+            data-role='chat-slot'
         />
     </div>
 </template>
 
 <script setup lang='ts'>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import type { PropType } from 'vue';
 import type { PluginAPI } from '@tak-ps/cloudtak';
 import Icon from './Icon.vue';
 import IconButton from './IconButton.vue';
-import { FRAME_SANDBOX, hostOf } from './config.ts';
+import { hostOf } from './config.ts';
 import type { ChatConfig } from './config.ts';
 import { formatPosition } from './position.ts';
-import { readFocus, showOnMap, clearMark } from './focus.ts';
+import { lend, reclaim, reload } from './host.ts';
+import { state } from './store.ts';
 import { useT } from './i18n.ts';
 
 const props = defineProps({
@@ -119,11 +116,9 @@ const props = defineProps({
 });
 
 const t = useT();
-const sandbox = FRAME_SANDBOX;
 const host = computed(() => hostOf(props.config));
 
-const frame = ref<HTMLIFrameElement>();
-const generation = ref(0);
+const slot = ref<HTMLElement>();
 const help = ref(false);
 const notice = ref('');
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -145,23 +140,15 @@ async function copyPosition(): Promise<void> {
     }
 }
 
-/** A "show on the map" request counts only from the chat's own address and from this frame */
-function onMessage(event: MessageEvent): void {
-    if (!props.config.mapLinks) return;
-    if (event.origin !== new URL(props.config.chatUrl).origin || event.source !== frame.value?.contentWindow) return;
+// The chat asked the map to show a position (host.ts did it): say so here
+watch(() => state.shown, (shown) => {
+    if (shown) say(`${t.value.shown}: ${shown.label}`);
+});
 
-    const focus = readFocus(event.data);
-    if (!focus) return;
-
-    showOnMap(props.api.map, focus);
-    say(`${t.value.shown}: ${focus.label}`);
-}
-
-onMounted(() => window.addEventListener('message', onMessage));
+onMounted(() => { if (slot.value) lend(slot.value); });
 
 onBeforeUnmount(() => {
-    window.removeEventListener('message', onMessage);
-    clearMark(props.api.map);
+    if (slot.value) reclaim(slot.value);
     if (timer) clearTimeout(timer);
 });
 </script>

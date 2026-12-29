@@ -47,6 +47,33 @@
             <template v-if='state.config'>
                 <h3
                     class='mb-2'
+                    v-text='t.notifyTitle'
+                />
+                <label class='form-check mb-1'>
+                    <input
+                        type='checkbox'
+                        class='form-check-input'
+                        data-field='notify'
+                        :checked='notifying()'
+                        @change='chooseNotify(($event.target as HTMLInputElement).checked)'
+                    >
+                    <span
+                        class='form-check-label'
+                        v-text='t.notify'
+                    />
+                </label>
+                <p
+                    class='small text-secondary mb-1'
+                    v-text='t.notifyHint'
+                />
+                <p
+                    v-if='notifying() && permission !== "granted" && permission !== "default"'
+                    class='small text-warning mb-1'
+                    data-role='notify-warning'
+                    v-text='permission === "denied" ? t.notifyBlocked : t.notifyUnsupported'
+                />
+                <h3
+                    class='mb-2 mt-3'
                     v-text='t.current'
                 />
                 <ConfigSummary :config='state.config' />
@@ -148,6 +175,7 @@ import ConfigSummary from './ConfigSummary.vue';
 import { MAX_BYTES, parseConfig, serializeConfig } from './config.ts';
 import type { ChatConfig } from './config.ts';
 import { state, writableStore, saveConfig, removeConfig } from './store.ts';
+import { notifying, chooseNotify, browserPermission } from './notify.ts';
 import { useT, describeError } from './i18n.ts';
 
 const props = defineProps({
@@ -165,6 +193,9 @@ const busy = ref(false);
 const message = ref('');
 const failed = ref(false);
 const errors = ref<string[]>([]);
+
+// Read again whenever the choice changes: switching on may have asked the browser
+const permission = computed(() => (state.choice, browserPermission()));
 
 const target = computed(() => {
     // Re-evaluate when the store changes

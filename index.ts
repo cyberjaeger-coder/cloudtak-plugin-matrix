@@ -7,12 +7,15 @@ import BottomButton from './lib/BottomButton.vue';
 import IconChat from './lib/IconChat.vue';
 import { KEYS } from './lib/keys.ts';
 import { state, loadConfig } from './lib/store.ts';
+import { startHost, stopHost, settle } from './lib/host.ts';
+import { startNotify, stopNotify } from './lib/notify.ts';
 import { currentT } from './lib/i18n.ts';
 
 export default class MatrixChat implements PluginInstance {
     api: PluginAPI;
     enabled = false;
     stop?: WatchStopHandle;
+    stopChoice?: WatchStopHandle;
 
     constructor(api: PluginAPI) {
         this.api = api;
@@ -103,6 +106,8 @@ export default class MatrixChat implements PluginInstance {
         if (!this.enabled) return;      // disabled while the configuration was loading
 
         this.refresh();
+        startNotify(this.api);
+        startHost(this.api);
 
         this.stop?.();
         this.stop = watch(() => state.config, (config, previous) => {
@@ -110,13 +115,22 @@ export default class MatrixChat implements PluginInstance {
             // A different chat address must not stay open in a window opened for the old one
             if (config?.chatUrl !== previous?.chatUrl) this.closeWindow();
             this.refresh();
+            settle();
         }, { flush: 'sync' });
+
+        // The person's choice decides whether the chat stays loaded with no view open
+        this.stopChoice?.();
+        this.stopChoice = watch(() => state.choice, () => { if (this.enabled) settle(); }, { flush: 'sync' });
     }
 
     async disable(): Promise<void> {
         this.enabled = false;
         this.stop?.();
         this.stop = undefined;
+        this.stopChoice?.();
+        this.stopChoice = undefined;
         this.removeUi(true);
+        stopHost();
+        stopNotify();
     }
 }

@@ -123,3 +123,34 @@ removed from `config.json`.
 
 To switch the feature off for one CloudTAK without touching the chat server,
 set `"mapLinks": false` in the plugin's configuration file.
+
+Text copied out of ATAK and other apps often carries invisible characters
+between the parts of a grid (direction marks, non-breaking or narrow spaces).
+From module 0.4.3 on these are ignored, so a pasted grid gets its button like
+a typed one.
+
+## 5. Unread count and notifications (optional)
+
+The same module, from 0.4.3, also tells the framing CloudTAK page how many
+rooms have unread notifications. The plugin shows that number on its
+bottom-bar button and, for people who switch it on, raises a notification
+while the chat is out of sight; see [configuration.md](configuration.md#notifications).
+
+Nothing is needed beyond step 4 with the 0.4.3 file. What is sent, to the
+`map_origins` only and only while the chat is framed:
+
+```json
+{ "type": "cloudtak-matrix-chat/unread", "v": 1, "rooms": 2 }
+```
+
+once at start and again whenever the number changes. The module takes the
+number from the page title Element maintains (`Element [2] | Room`), because
+Element's module interface has no unread count; it reads no message for it.
+If a later Element stops putting the count in the title, the number simply
+stays at zero.
+
+To keep the count inside the chat, add `"report_unread": false`:
+
+```json
+"cloudtak_map_links": { "map_origins": ["https://map.example.org"], "report_unread": false }
+```

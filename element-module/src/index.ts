@@ -1,7 +1,10 @@
 /**
- * Element Web module: grids and coordinates in messages become buttons.
- * A click tells the page the chat is framed in (CloudTAK with the Matrix Chat
- * plugin) to centre its map there.
+ * Element Web module for a chat framed in CloudTAK with the Matrix Chat plugin.
+ *
+ * - Grids and coordinates in messages become buttons; a click tells the page
+ *   the chat is framed in to centre its map there.
+ * - The number of rooms with unread notifications is reported to that page, so
+ *   it can show a badge and notify while the chat is out of sight.
  *
  * It does nothing unless the chat runs inside a frame and config.json names
  * the map's address:
@@ -9,15 +12,20 @@
  *     "modules": ["/modules/map-links/index.js"],
  *     "cloudtak_map_links": { "map_origins": ["https://map.example.org"] }
  *
- * What leaves the chat is one message per click, to those addresses only:
- * { type, v, lat, lon, label }. No message text, sender or room.
+ * Add "report_unread": false there to keep the unread count inside the chat.
+ *
+ * What leaves the chat, to those addresses only:
+ * - per click: { type, v, lat, lon, label }
+ * - when the unread count changes: { type, v, rooms }
+ * No message text, sender or room name.
  */
 import type { Api, Module, ModuleFactory } from '@element-hq/element-web-module-api';
 import type * as ReactNamespace from 'react';
 import { findPositions } from './positions.ts';
 import type { Position } from './positions.ts';
+import { unreadRooms } from './unread.ts';
 
-export { findPositions };
+export { findPositions, unreadRooms };
 
 export const CONFIG_KEY = 'cloudtak_map_links';
 
@@ -28,6 +36,7 @@ declare module '@element-hq/element-web-module-api' {
 }
 
 export const MESSAGE_TYPE = 'cloudtak-matrix-chat/focus';
+export const UNREAD_TYPE = 'cloudtak-matrix-chat/unread';
 const TEXT_TYPES = new Set(['m.text', 'm.notice', 'm.emote']);
 const TITLES: Record<string, string> = { en: 'Show on the map', pl: 'Pokaż na mapie' };
 
@@ -51,9 +60,27 @@ class MapLinksModule implements Module {
 
     public constructor(private readonly api: Api) {}
 
+    /** Tell the framing page how many rooms have unread notifications, now and at every change */
+    private reportUnread(origins: string[]): void {
+        let reported = -1;
+        const report = (): void => {
+            const rooms = unreadRooms(document.title);
+            if (rooms === reported) return;
+            reported = rooms;
+            for (const origin of origins) window.parent.postMessage({ type: UNREAD_TYPE, v: 1, rooms }, origin);
+        };
+
+        new MutationObserver(report).observe(document.head, { subtree: true, childList: true, characterData: true });
+        report();
+    }
+
     public async load(): Promise<void> {
         const origins = mapOrigins(this.api.config.get(CONFIG_KEY));
         if (window.parent === window || origins.length === 0) return;
+
+        if ((this.api.config.get(CONFIG_KEY) as { report_unread?: unknown }).report_unread !== false) {
+            this.reportUnread(origins);
+        }
 
         const React = (window as unknown as { React: typeof ReactNamespace }).React;
         const title = TITLES[this.api.i18n.language.slice(0, 2)] ?? TITLES.en;

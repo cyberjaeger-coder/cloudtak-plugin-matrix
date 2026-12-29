@@ -11,6 +11,7 @@ A JSON file of at most 16 KB. Unknown keys are refused.
     "window": true,
     "copyPosition": true,
     "mapLinks": true,
+    "notifications": false,
     "language": "auto",
     "note": ""
 }
@@ -25,10 +26,60 @@ A JSON file of at most 16 KB. Unknown keys are refused.
 | `window` | no | Offer the floating window and its bottom-bar button | `true` (default) or `false` |
 | `copyPosition` | no | Offer "copy map centre position" | `true` (default) or `false` |
 | `mapLinks` | no | Let a grid clicked in a chat message centre the map. Works once the chat server runs the map-links module, see [server-setup.md](server-setup.md) | `true` (default) or `false` |
+| `notifications` | no | Whether people are told about new chat messages until they choose for themselves, see [Notifications](#notifications) | `false` (default) or `true` |
 | `language` | no | Interface language | `auto` (default, follows the browser), `en`, `pl` |
 | `note` | no | One line added to the help box, e.g. who to contact | At most 300 characters |
 
 The file holds no secrets and must not: every signed-in user can read it.
+
+## Notifications
+
+Once the chat server runs the map-links module 0.4.3 or later, the chat tells
+CloudTAK how many rooms have unread notifications. That number, and nothing
+else, is what the plugin works with: no message text, no sender, no room name.
+
+- The bottom-bar chat button always shows the number while the chat is loaded.
+- Each person has a switch in the plugin's settings page, "Tell me about new
+  chat messages". With it on, the chat stays loaded while CloudTAK is open,
+  also with the panel and the window closed, and a rise in the number while
+  the chat is out of sight raises a browser notification ("Team Chat: Rooms
+  with new messages: 2"). A click on it opens the chat panel. The notification
+  disappears when the chat is read or opened.
+- `notifications` in the configuration sets what applies to people who have
+  not touched the switch. A person's own choice is kept in their browser and
+  always wins.
+
+The browser asks for permission the first time a person switches it on. If
+they refuse, or the browser has no notifications, the number on the button
+still works and the settings page says why nothing more appears.
+
+Two things to know before switching it on for everyone:
+
+- A loaded chat is a signed-in Matrix session that keeps syncing. That costs
+  memory and some traffic for as long as CloudTAK is open.
+- Element allows one running copy per browser. With the chat kept loaded in
+  CloudTAK, a chat tab opened in the same browser says the chat is already
+  open in another window; continuing there stops the copy inside CloudTAK
+  until its panel is reloaded.
+
+Which rooms count is decided in the chat itself, by each person's notification
+settings there: a muted room does not count.
+
+### CloudTAK's bell
+
+CloudTAK's own notification list (the bell) has no interface for plugins yet,
+so the published plugin does not write to it. A site build can add further
+ways of telling a person without changing the plugin:
+
+```sh
+PLUGIN_CONFIG=/path/to/site.json PLUGIN_EXTENSION=/path/to/announcers.ts npm run build
+```
+
+The file exports `announcers`, a list of functions that take CloudTAK's plugin
+interface and return `{ announce(notice), clear() }`, where `notice` is
+`{ title, body, path }`; see `AnnouncerFactory` in `lib/notify.ts`. Whatever
+such a file does is the site's own responsibility and is not covered by this
+project's tests.
 
 ## Settings form
 

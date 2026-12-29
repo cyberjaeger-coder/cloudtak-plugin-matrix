@@ -30,7 +30,13 @@ export const state = reactive({
     /** CloudTAK offers a server-side settings store for this plugin */
     serverStore: false,
     loaded: false,
-    floatOpen: false
+    floatOpen: false,
+    /** Rooms with unread notifications, as the chat last reported */
+    unread: 0,
+    /** The person's own choice about notifications; null until they make one */
+    choice: null as boolean | null,
+    /** The position the chat last asked the map to show */
+    shown: null as { label: string } | null
 });
 
 const SERVER_TIMEOUT_MS = 5000;
@@ -155,4 +161,7 @@ export function resetState(): void {
     state.serverStore = false;
     state.loaded = false;
     state.floatOpen = false;
+    state.unread = 0;
+    state.choice = null;
+    state.shown = null;
 }

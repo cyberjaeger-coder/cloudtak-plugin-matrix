@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.4.3
+
+- Unread rooms on the chat button: the map-links module reports how many rooms have unread
+  notifications, and the bottom-bar button shows that number. A count only: no message text,
+  sender or room name reaches CloudTAK.
+- Notifications: a switch in the settings page, one per person. With it on, the chat stays
+  loaded while CloudTAK is open and a browser notification appears when the number rises while
+  the chat is out of sight; a click opens the chat. New configuration key `notifications`
+  (default `false`) sets what applies until a person chooses.
+- One chat frame instead of one per view: moving the chat between panel and window, or
+  closing and reopening it, no longer reloads it.
+- Grids pasted from ATAK and other apps are recognised: invisible direction marks and
+  non-breaking, narrow or doubled spaces between the parts of a grid no longer hide it.
+- Module: new option `"report_unread": false`; the module version follows the plugin's.
+- Site builds can add their own ways of notifying with `PLUGIN_EXTENSION` (CloudTAK's bell
+  has no plugin interface yet, so the published plugin does not write to it).
+
 ## 0.4.0
 
 - Settings form: the chat can be set up and edited in the plugin's settings page, without

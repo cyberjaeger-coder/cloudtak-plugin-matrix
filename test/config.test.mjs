@@ -14,8 +14,10 @@ test('minimal file is accepted and gets safe defaults', () => {
     assert.deepEqual(result.config, {
         schema: 1, name: 'Team Chat', chatUrl: 'https://element.example.org/',
         allow: ['microphone', 'clipboard-write', 'fullscreen'],
-        window: true, copyPosition: true, mapLinks: true, language: 'auto', note: ''
+        window: true, copyPosition: true, mapLinks: true, notifications: false, language: 'auto', note: ''
     });
+    assert.equal(validateConfig({ ...good, notifications: true }).config.notifications, true);
+    assert.equal(validateConfig({ ...good, notifications: 'yes' }).ok, false);
 });
 
 test('shipped configuration files are valid and survive a download and re-upload unchanged', () => {
