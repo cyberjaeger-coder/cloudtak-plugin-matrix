@@ -1,0 +1,8 @@
+
+> cloudtak-plugin-matrix-chat@0.4.4 check
+> vue-tsc --noEmit
+
+
+> cloudtak-plugin-matrix-chat@0.4.4 lint
+> eslint .
+

@@ -1,0 +1,48 @@
+
+added 9 packages in 523ms
+
+> element-web-module-map-links@0.4.4 check
+> tsc --noEmit
+
+
+> element-web-module-map-links@0.4.4 build
+> esbuild src/index.ts --bundle --format=esm --target=es2022 --minify-syntax --legal-comments=inline --banner:js="/*! Matrix Chat for CloudTAK, map-links module. License: AGPL-3.0-only. Source: https://github.com/cyberjaeger-coder/cloudtak-plugin-matrix */" --outfile=dist/index.js
+
+
+  dist/index.js  15.1kb
+
+⚡ Done in 4ms
+
+> element-web-module-map-links@0.4.4 test
+> node --experimental-strip-types --test test/*.test.mjs
+
+✔ finds grids and coordinate pairs, in order, each once (4.574504ms)
+✔ ordinary text is not a position (3.378187ms)
+✔ a message with a position keeps its normal rendering and gains a button (2.227708ms)
+✔ the click goes to every configured map address and nowhere else (1.593396ms)
+✔ does nothing when the chat is not framed or no map address is configured (4.610687ms)
+✔ button title follows the chat language (1.644032ms)
+✔ the bundle is one self-contained file that reuses the page's React (0.31605ms)
+✔ unread rooms are read from the title, before the room name only (1.136738ms)
+✔ the unread count is reported at start and at each change, as a number only (1.301953ms)
+✔ no unread report when switched off, not framed, or no address is configured (3.280893ms)
+✔ a grid is found whatever kind of space separates its parts (2.45782ms)
+✔ sign-in from the frame: a window opens at the click, goes to the sign-in address, and its answer is loaded in the frame (1.631273ms)
+✔ only leaving for another web address is turned into a window (1.237918ms)
+✔ a click anywhere else opens nothing (1.03721ms)
+✔ leaving without the button having been pressed still gets a window, or says why not (2.219055ms)
+✔ a window that is not needed after all is closed again, and a second click gets a fresh one (1.651243ms)
+✔ when the browser blocks the window, the chat is not told about the click and the frame says so (1.21213ms)
+✔ a browser that cannot keep the frame from leaving gets no window, only the way out (1.156237ms)
+✔ the sign-in window hands its address to the frame that opened it, closes, and the chat never starts in it (21.358649ms)
+✔ any other window at top level starts the chat as usual (5.202707ms)
+✔ nothing of the sign-in help without a configured map address (1.640917ms)
+✔ the callback is read the way the chat reads it (1.136177ms)
+ℹ tests 22
+ℹ suites 0
+ℹ pass 22
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 15087.529732

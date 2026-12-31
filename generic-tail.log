@@ -1,0 +1,64 @@
+
+> cloudtak-plugin-matrix-chat@0.4.4 build
+> node --experimental-strip-types scripts/embed-config.mjs && cloudtak-plugin build
+
+[36mvite v8.4.6 [32mbuilding client environment for production...[36m[39m
+transforming...
+✓ 34 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.js  51.23 kB │ gzip: 16.42 kB
+
+[32m✓ built in 119ms[39m
+[plugin cloudtak-pack] dist/cloudtak-plugin-matrix-chat-0.4.4.tar.gz  16.97 kB
+
+> cloudtak-plugin-matrix-chat@0.4.4 test
+> node --experimental-strip-types --test test/*.test.mjs
+
+✔ archive holds exactly manifest.json and index.js, and the manifest passes CloudTAK 14.2.0 limits (14.641666ms)
+✔ bundle takes only vue and vue-router from the host, makes no network calls of its own and never evaluates text as code (0.468554ms)
+✔ generic build carries no site: no address of any deployment is inside it (0.364119ms)
+✔ not configured: menu entry is generic, no window button, panel asks for a file and shows no frame (51.947952ms)
+✔ upload on CloudTAK without server settings: confirm step, then kept in this browser and used at once (96.961671ms)
+✔ settings form: set up without a file, through the same confirmation, then used at once (254.81313ms)
+✔ settings form: editing starts from the configuration in force; leaving the form changes nothing (193.098701ms)
+✔ settings form: a name with markup stays text, and odd addresses are refused like in a file (214.954192ms)
+✔ settings form on CloudTAK with server settings: an administrator saves for everyone, anyone else is refused (202.559825ms)
+✔ cancel at the confirm step changes nothing (53.440357ms)
+✔ bad files are refused with reasons and never reach storage or the frame (99.051083ms)
+✔ a name with markup is shown as text, not as elements (53.990015ms)
+✔ tampered browser storage is ignored on the next start (20.508827ms)
+Not implemented: navigation to another Document
+✔ download gives back the same file; remove returns to the setup screen (86.755905ms)
+✔ CloudTAK with server settings: an administrator upload goes to the server, not the browser (53.211153ms)
+✔ CloudTAK with server settings: a non-administrator is refused and nothing changes (52.490565ms)
+✔ server configuration is used by everyone and beats anything left in the browser; an invalid one is ignored (5.743341ms)
+﹣ site build: works with no setup, and the configuration cannot be replaced from the browser (0.059158ms) # SKIP
+﹣ site build ignores a configuration planted in browser storage (0.034551ms) # SKIP
+✔ panel, floating window and toolbar work with a configuration in force (154.424456ms)
+✔ a "show on the map" request from the chat frame moves the map; anything else is ignored (78.624868ms)
+✔ features switched off in the file are not offered (28.844666ms)
+✔ the chat reports its unread rooms: a number on the button, and only from the chat itself (108.548091ms)
+✔ switched on, the chat stays loaded without a view and tells the person; in sight it stays quiet (65.447186ms)
+✔ being told is each person's own switch: it starts from the configuration and is kept in the browser (147.77936ms)
+✔ blocked browser notifications are said plainly; the number on the button still works (77.866034ms)
+✔ minimal file is accepted and gets safe defaults (3.516615ms)
+✔ shipped configuration files are valid and survive a download and re-upload unchanged (0.563184ms)
+✔ chat address: https only, no credentials, no fragment, no tricks (0.56766ms)
+✔ unknown settings are refused, so nothing rides along in a file (0.195159ms)
+✔ prototype keys in a file do not reach the result or the runtime (0.159386ms)
+✔ wrong shapes and values are each reported (0.401875ms)
+✔ allow list is de-duplicated, ordered and may be empty (0.16889ms)
+✔ file-level limits: size and JSON (0.406862ms)
+✔ frame sandbox runs the client but never lets it navigate the CloudTAK tab (0.273445ms)
+✔ position: five decimals, latitude first, longitude wrapped, nonsense refused (3.706115ms)
+✔ texts: language from the file wins over the browser; both languages have the same keys (0.314135ms)
+✔ the README states the version that is being built (0.50674ms)
+ℹ tests 38
+ℹ suites 0
+ℹ pass 36
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 2
+ℹ todo 0
+ℹ duration_ms 2877.724307

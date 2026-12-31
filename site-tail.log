@@ -1,0 +1,72 @@
+
+> cloudtak-plugin-matrix-chat@0.4.4 build:site
+> PLUGIN_CONFIG=${PLUGIN_CONFIG:-configs/example.json} npm run build
+
+
+> cloudtak-plugin-matrix-chat@0.4.4 build
+> node --experimental-strip-types scripts/embed-config.mjs && cloudtak-plugin build
+
+Embedding configs/example.json (Team Chat, element.example.org)
+[36mvite v8.4.6 [32mbuilding client environment for production...[36m[39m
+transforming...
+✓ 34 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.js  51.49 kB │ gzip: 16.50 kB
+
+[32m✓ built in 120ms[39m
+[plugin cloudtak-pack] dist/cloudtak-plugin-matrix-chat-0.4.4.tar.gz  17.03 kB
+
+> cloudtak-plugin-matrix-chat@0.4.4 test:site
+> EXPECT_EMBEDDED=${PLUGIN_CONFIG:-configs/example.json} npm test
+
+
+> cloudtak-plugin-matrix-chat@0.4.4 test
+> node --experimental-strip-types --test test/*.test.mjs
+
+✔ archive holds exactly manifest.json and index.js, and the manifest passes CloudTAK 14.2.0 limits (16.523239ms)
+✔ bundle takes only vue and vue-router from the host, makes no network calls of its own and never evaluates text as code (0.458621ms)
+﹣ generic build carries no site: no address of any deployment is inside it (0.059028ms) # SKIP
+﹣ not configured: menu entry is generic, no window button, panel asks for a file and shows no frame (0.053309ms) # SKIP
+﹣ upload on CloudTAK without server settings: confirm step, then kept in this browser and used at once (0.062072ms) # SKIP
+﹣ settings form: set up without a file, through the same confirmation, then used at once (0.048342ms) # SKIP
+﹣ settings form: editing starts from the configuration in force; leaving the form changes nothing (0.045788ms) # SKIP
+﹣ settings form: a name with markup stays text, and odd addresses are refused like in a file (0.038217ms) # SKIP
+﹣ settings form on CloudTAK with server settings: an administrator saves for everyone, anyone else is refused (0.186627ms) # SKIP
+﹣ cancel at the confirm step changes nothing (0.297582ms) # SKIP
+﹣ bad files are refused with reasons and never reach storage or the frame (0.055543ms) # SKIP
+﹣ a name with markup is shown as text, not as elements (0.038507ms) # SKIP
+﹣ tampered browser storage is ignored on the next start (0.029684ms) # SKIP
+﹣ download gives back the same file; remove returns to the setup screen (0.016164ms) # SKIP
+﹣ CloudTAK with server settings: an administrator upload goes to the server, not the browser (0.013139ms) # SKIP
+﹣ CloudTAK with server settings: a non-administrator is refused and nothing changes (0.012659ms) # SKIP
+✔ server configuration is used by everyone and beats anything left in the browser; an invalid one is ignored (11.304087ms)
+✔ site build: works with no setup, and the configuration cannot be replaced from the browser (112.226335ms)
+✔ site build ignores a configuration planted in browser storage (3.578144ms)
+✔ panel, floating window and toolbar work with a configuration in force (165.018156ms)
+✔ a "show on the map" request from the chat frame moves the map; anything else is ignored (80.874786ms)
+✔ features switched off in the file are not offered (32.828684ms)
+✔ the chat reports its unread rooms: a number on the button, and only from the chat itself (111.52593ms)
+✔ switched on, the chat stays loaded without a view and tells the person; in sight it stays quiet (71.895631ms)
+✔ being told is each person's own switch: it starts from the configuration and is kept in the browser (152.104908ms)
+✔ blocked browser notifications are said plainly; the number on the button still works (74.250598ms)
+✔ minimal file is accepted and gets safe defaults (1.909065ms)
+✔ shipped configuration files are valid and survive a download and re-upload unchanged (0.547263ms)
+✔ chat address: https only, no credentials, no fragment, no tricks (0.409718ms)
+✔ unknown settings are refused, so nothing rides along in a file (0.201259ms)
+✔ prototype keys in a file do not reach the result or the runtime (0.137374ms)
+✔ wrong shapes and values are each reported (0.401957ms)
+✔ allow list is de-duplicated, ordered and may be empty (0.118436ms)
+✔ file-level limits: size and JSON (0.290882ms)
+✔ frame sandbox runs the client but never lets it navigate the CloudTAK tab (0.262239ms)
+✔ position: five decimals, latitude first, longitude wrapped, nonsense refused (3.647777ms)
+✔ texts: language from the file wins over the browser; both languages have the same keys (1.454109ms)
+✔ the README states the version that is being built (0.490869ms)
+ℹ tests 38
+ℹ suites 0
+ℹ pass 24
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 14
+ℹ todo 0
+ℹ duration_ms 1394.890324
