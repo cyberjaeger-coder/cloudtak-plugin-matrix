@@ -21,7 +21,8 @@ const en = {
     closeWindow: 'Close the window and show the chat here',
     loadsFrom: 'Chat loads from',
     helpText: [
-        'Empty chat or a sign-in screen: click "Open chat in a new tab", sign in, come back and click "Reload chat".',
+        'A sign-in screen: press its button. Sign-in opens in a window of its own and the chat continues here; if the browser blocks that window, allow pop-ups for this page.',
+        'An empty chat after pressing sign-in: click "Open chat in a new tab", sign in there, come back and click "Reload chat".',
         'A notice that the chat is open in another window: close that tab and click "Reload chat". The chat runs in one place at a time.',
         'A grey box with nothing in it: the chat server does not allow being shown inside CloudTAK yet. Tell your administrator.'
     ],
@@ -123,7 +124,8 @@ const pl: typeof en = {
     closeWindow: 'Zamknij okno i pokaż czat tutaj',
     loadsFrom: 'Czat ładuje się z',
     helpText: [
-        'Pusty czat albo ekran logowania: kliknij „Otwórz czat w nowej karcie”, zaloguj się, wróć tutaj i kliknij „Odśwież czat”.',
+        'Ekran logowania: naciśnij jego przycisk. Logowanie otwiera się w osobnym oknie, a czat działa dalej tutaj; jeśli przeglądarka zablokuje to okno, zezwól tej stronie na wyskakujące okna.',
+        'Pusty czat po naciśnięciu logowania: kliknij „Otwórz czat w nowej karcie”, zaloguj się tam, wróć tutaj i kliknij „Odśwież czat”.',
         'Komunikat, że czat jest otwarty w innym oknie: zamknij tamtą kartę i kliknij „Odśwież czat”. Czat działa w jednym miejscu naraz.',
         'Szare pole bez treści: serwer czatu nie zezwala jeszcze na wyświetlanie w CloudTAK. Zgłoś administratorowi.'
     ],

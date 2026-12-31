@@ -1,15 +1,17 @@
 {
     "name": "element-web-module-map-links",
-    "version": "0.4.3",
+    "version": "0.4.4",
     "private": true,
     "type": "module",
-    "description": "Element Web module: grids and coordinates in messages become buttons that centre the map of the page the chat is framed in",
+    "description": "Element Web module for a chat framed in a map page: grids and coordinates in messages become buttons that centre the map, the map page learns the unread count, and sign-in works from inside the frame",
     "license": "AGPL-3.0-only",
     "homepage": "https://github.com/cyberjaeger-coder/cloudtak-plugin-matrix",
     "scripts": {
         "check": "tsc --noEmit",
         "build": "esbuild src/index.ts --bundle --format=esm --target=es2022 --minify-syntax --legal-comments=inline --banner:js=\"/*! Matrix Chat for CloudTAK, map-links module. License: AGPL-3.0-only. Source: https://github.com/cyberjaeger-coder/cloudtak-plugin-matrix */\" --outfile=dist/index.js",
-        "test": "node --experimental-strip-types --test test/*.test.mjs"
+        "test": "node --experimental-strip-types --test test/*.test.mjs",
+        "test:browser": "npm run build && node test/browser/signin.mjs",
+        "test:element": "npm run build && node test/browser/element.mjs"
     },
     "dependencies": {
         "mgrs": "2.2.0"

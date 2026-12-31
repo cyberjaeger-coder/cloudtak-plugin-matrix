@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.4
+
+- Signing in from inside CloudTAK: with the map-links module, pressing the sign-in button of
+  a framed chat no longer ends in an empty frame. The sign-in pages open in a window of their
+  own, and the framed chat completes the sign-in itself. This also makes the panel usable in
+  browsers that keep a framed chat's storage apart from the chat in a tab (Safari). Nothing
+  changes on the server, and sign-in pages are still never framed.
+- Needs a browser with the Navigation API (Chrome and Edge 102, Firefox 147, Safari 26.2)
+  that allows the window. Otherwise the frame stays as it is and a notice in it offers the
+  chat in a tab of its own.
+- The help text of the panel says so. The plugin is otherwise unchanged.
+- Two checks in a real browser for this (`element-module/test/browser/`), one of them
+  against an unpacked Element Web release.
+
 ## 0.4.3
 
 - Unread rooms on the chat button: the map-links module reports how many rooms have unread

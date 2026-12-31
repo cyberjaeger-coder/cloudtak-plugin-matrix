@@ -45,7 +45,9 @@ If the site already sends a `Content-Security-Policy`, change its
 proxy in front for framing headers of its own. Never use `frame-ancestors *`:
 it lets any website put your chat in a frame.
 
-Login pages (your identity provider) need no change: users sign in once in a normal tab.
+Login pages (your identity provider) need no change and should go on refusing
+to be framed: with the module of step 6 a framed chat signs in through a
+window of its own, and without it users sign in once in a normal tab.
 
 ## 3. Test before installing the plugin
 
@@ -154,3 +156,51 @@ To keep the count inside the chat, add `"report_unread": false`:
 ```json
 "cloudtak_map_links": { "map_origins": ["https://map.example.org"], "report_unread": false }
 ```
+
+## 6. Signing in from inside CloudTAK (optional)
+
+A chat that is not signed in shows its sign-in page in the frame. Pressing the
+button there used to end in an empty frame, because sign-in pages refuse to be
+framed, and rightly so. In browsers that keep a framed chat's storage apart
+from the chat in a tab (Safari), signing in "in another tab" does not help
+either.
+
+From 0.4.4 the module of step 4 handles this, with no further setting:
+
+1. At the click on Element's sign-in button the framed chat opens a window.
+2. Element sets off for the sign-in address; the module stops the frame from
+   leaving and sends the window there instead. The sign-in pages are shown at
+   top level, with the address bar in view, exactly as in a normal tab.
+3. Back at the chat's address, the window gives that address (with the
+   one-time code in it) to the frame that opened it, and closes. Element never
+   starts in the window.
+4. The frame loads that address and Element completes the sign-in.
+
+What this relies on, and what it does not change:
+
+- Nothing on the server: no framing header is loosened and the sign-in service
+  is not touched.
+- The one-time code is passed between two windows of the chat's own address,
+  by a direct call, never by a message another site could send or read. The
+  frame accepts it only from the window it opened itself. The code is of no
+  use without the other half of the handshake, which never leaves the frame,
+  and Element checks that the answer belongs to the sign-in it started.
+- The browser must have the Navigation API (Chrome and Edge 102, Firefox 147,
+  Safari 26.2) and must allow the window. If it does not, the click is not
+  passed on, the frame stays as it is, and a notice in it offers the chat in a
+  tab of its own.
+- The sign-in service must leave the window its opener, so it must not send
+  `Cross-Origin-Opener-Policy: same-origin` on its pages. Matrix Authentication
+  Service does not.
+- Element's sign-in and registration buttons are recognised by their class
+  (`mx_Login_fullWidthButton`). If a later Element renames it, the chat behaves
+  as before 0.4.4. A chat set to go to sign-in without a click
+  (`sso_redirect_options`) has no button to press: the frame shows the notice.
+
+It has been tried by hand in Safari on one live deployment, and runs
+automatically in Chrome. To check it on your own site: open CloudTAK in a
+private window, open the chat, press the sign-in button. Two checks in a real
+browser come with the
+module, see `element-module/test/browser/`: one against stand-ins, and one
+against an unpacked Element Web release, which also covers a blocked window, a
+browser without the Navigation API, and signing in in a normal tab.

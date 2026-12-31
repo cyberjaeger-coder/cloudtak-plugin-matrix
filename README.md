@@ -15,7 +15,7 @@ With an optional small module on the chat server, a grid or coordinates in a
 message get a button that centres the map there, and CloudTAK shows how many
 rooms have new messages and can notify you about them.
 
-Status: 0.4.3. Tested against stand-ins for CloudTAK and Element Web, and run
+Status: 0.4.4. Tested against stand-ins for CloudTAK and Element Web, and run
 on one live deployment (CloudTAK 14.2.0, Element Web 1.12.37). CloudTAK marks its plugin
 interface as beta, and Element marks the message part of its module interface as alpha.
 What changed in each version: [CHANGELOG.md](CHANGELOG.md).
@@ -139,7 +139,15 @@ npm run check && npm run build && npm test
   another tab, one of the two steps aside. With notifications switched on the
   chat stays loaded inside CloudTAK, so this applies whenever CloudTAK is open.
 - A framed chat inside CloudTAK's phone apps is untested.
-- Sign-in happens in a normal tab, not in the frame.
+- Sign-in pages are never shown in the frame. With the module, a framed chat
+  sends its sign-in to a window of its own and carries on in the frame
+  ([how](docs/server-setup.md#6-signing-in-from-inside-cloudtak-optional)). That needs a browser with the
+  Navigation API (Chrome and Edge 102, Firefox 147, Safari 26.2) that allows
+  the window. Otherwise people sign in to the chat in a normal tab.
+- Safari keeps a framed chat's storage apart from the same chat in a tab, and
+  WebKit describes that storage as gone when the browser quits. Whether a
+  framed chat stays signed in across a Safari restart is untested; if it does
+  not, every restart means a new sign-in and a new Matrix session.
 
 ## Licence
 

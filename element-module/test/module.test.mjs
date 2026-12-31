@@ -12,17 +12,74 @@ const React = {
     createElement: (type, props, ...children) => ({ type, props: props ?? {}, children: children.flat() })
 };
 
+const CHAT = 'https://chat.example.org';
+const SIGN_IN = 'https://login.example.org/authorize?state=s1';
+const RECEIVER = Symbol.for('cloudtak-matrix-chat/signin');
+
+/** A stand-in for a browser window: what the module touches, and a record of what it did */
+function fakePage({ hash = '#/login', navigation = true, opens = true, opener = null } = {}) {
+    const listeners = { click: [], navigate: [] };
+    const notices = [];
+    const element = () => {
+        const made = { attributes: {}, style: {}, children: [] };
+        made.setAttribute = (name, value) => { made.attributes[name] = value; };
+        made.replaceChildren = (...children) => { made.children = children; };
+        return made;
+    };
+    const page = { React, did: [], windows: [], notices, opener };
+    page.location = {
+        origin: CHAT, pathname: '/', search: '', hash,
+        reload: () => page.did.push('reload'),
+        replace: (url) => page.did.push(`replace ${url}`)
+    };
+    page.history = { replaceState: (state, unused, url) => page.did.push(`address ${url}`) };
+    page.document = {
+        title: 'Element', head: {},
+        body: { textContent: '', append: (box) => notices.push(box) },
+        addEventListener: (type, run, capture) => { listeners[type].push(run); page.captures = capture; },
+        querySelector: () => notices[0] ?? null,
+        createElement: element
+    };
+    if (navigation) page.navigation = { addEventListener: (type, run) => listeners[type].push(run) };
+    page.open = (url, target) => {
+        if (!opens) return null;
+        const opened = fakePage();
+        opened.closed = false;
+        opened.close = () => { opened.closed = true; };
+        page.windows.push(opened);
+        page.did.push(`open ${url} ${target}`);
+        return opened;
+    };
+    page.close = () => page.did.push('close');
+    page.setTimeout = (run) => run();
+    // What a person, or the chat, does on the page
+    page.click = (onButton = true) => {
+        const event = { target: { closest: (selector) => (onButton && selector === '.mx_Login_fullWidthButton' ? {} : null) }, stopped: false, prevented: false };
+        event.stopPropagation = () => { event.stopped = true; };
+        event.preventDefault = () => { event.prevented = true; };
+        for (const run of listeners.click) run(event);
+        return event;
+    };
+    page.leaveFor = (url, extra = {}) => {
+        const event = { cancelable: true, hashChange: false, downloadRequest: null, destination: { url }, prevented: false, ...extra };
+        event.preventDefault = () => { event.prevented = true; };
+        for (const run of listeners.navigate) run(event);
+        return event;
+    };
+    return page;
+}
+
 /** Load a fresh copy of the module into a page that is framed (or not) */
-async function load({ framed = true, config = { map_origins: [MAP] }, language = 'en', title = 'Element' } = {}) {
+async function load({ framed = true, config = { map_origins: [MAP] }, language = 'en', title = 'Element', page = fakePage(), wait = true } = {}) {
     const posted = [];
     const parent = { postMessage: (message, origin) => posted.push({ message, origin }) };
-    const page = { React };
     page.parent = framed ? parent : page;
     globalThis.window = page;
 
     // The page's title, and a stand-in for the observer that watches it
     const watchers = [];
-    globalThis.document = { title, head: {} };
+    globalThis.document = page.document;
+    page.document.title = title;
     globalThis.MutationObserver = class { constructor(run) { this.run = run; } observe() { watchers.push(this.run); } };
     const retitle = (next) => { globalThis.document.title = next; for (const run of watchers) run(); };
 
@@ -41,10 +98,11 @@ async function load({ framed = true, config = { map_origins: [MAP] }, language =
         i18n: { language },
         customComponents: { registerMessageRenderer: (filter, render, hints) => renderers.push({ filter, render, hints }) }
     };
-    await new exports.default(api).load();
+    const loading = new exports.default(api).load();
+    if (wait) await loading;
     // posted: everything sent to the framing page; clicks: the map requests among it
     const clicks = () => posted.filter((p) => p.message.type === exports.MESSAGE_TYPE);
-    return { exports, renderers, posted, clicks, retitle };
+    return { exports, renderers, posted, clicks, retitle, page, loading };
 }
 
 const message = (body, extra = {}) => ({
@@ -209,4 +267,156 @@ test('a grid is found whatever kind of space separates its parts', async () => {
     // as ATAK writes a grid: a left-to-right mark after each part
     assert.deepEqual(exports.findPositions('31U\u200e DQ\u200e 48250 11951\u200e').map((p) => p.label), ['31U DQ 48250 11951']);
     assert.deepEqual(exports.findPositions('31U\u200e DQ\u200e 48250\u200e 11951').map((p) => p.label), ['31U DQ 48250 11951']);
+});
+
+test('sign-in from the frame: a window opens at the click, goes to the sign-in address, and its answer is loaded in the frame', async () => {
+    const { page } = await load();
+    assert.equal(page.captures, true, 'the click is seen before the chat sees it');
+
+    const click = page.click();
+    assert.deepEqual(page.did, ['open  _blank']);
+    assert.equal(click.stopped, false, 'the chat gets the click and starts its sign-in');
+    const opened = page.windows[0];
+    assert.equal(opened.document.body.textContent, 'Opening sign-in…');
+
+    const leaving = page.leaveFor(SIGN_IN);
+    assert.equal(leaving.prevented, true, 'the frame stays');
+    assert.deepEqual(opened.did, [`replace ${SIGN_IN}`]);
+    assert.equal(page.windows.length, 1);
+
+    const receive = page[RECEIVER];
+    assert.equal(receive({}, '/#state=s1&code=c1'), false, 'not the window that was opened');
+    assert.equal(receive(opened, '/#/home'), false, 'not an answer to a sign-in');
+    assert.equal(receive(opened, 'https://elsewhere.example.org/#state=s1&code=c1'), false, 'not the chat\'s address');
+    assert.equal(receive(opened, 7), false);
+    assert.deepEqual(page.did, ['open  _blank']);
+
+    assert.equal(receive(opened, '/#state=s1&code=c1'), true);
+    assert.deepEqual(page.did.slice(1), ['address /#state=s1&code=c1', 'reload']);
+    assert.equal(receive(opened, '/#state=s1&code=c1'), false, 'an answer is taken once');
+    assert.equal(page.notices.length, 0);
+});
+
+test('only leaving for another web address is turned into a window', async () => {
+    const { page } = await load();
+    page.click();
+    const opened = page.windows[0];
+    for (const [url, extra] of [
+        [`${CHAT}/#/room/!a:b`, {}],                    // the chat's own pages
+        [SIGN_IN, { cancelable: false }],
+        [SIGN_IN, { hashChange: true }],
+        [SIGN_IN, { downloadRequest: 'file.txt' }],
+        ['mailto:someone@example.org', {}]
+    ]) {
+        assert.equal(page.leaveFor(url, extra).prevented, false, url);
+    }
+    assert.deepEqual(opened.did, []);
+});
+
+test('a click anywhere else opens nothing', async () => {
+    const { page } = await load();
+    assert.equal(page.click(false).stopped, false);
+    assert.deepEqual(page.did, []);
+});
+
+test('leaving without the button having been pressed still gets a window, or says why not', async () => {
+    const { page } = await load();
+    assert.equal(page.leaveFor(SIGN_IN).prevented, true);
+    assert.deepEqual(page.windows[0].did, [`replace ${SIGN_IN}`]);
+
+    const blocked = (await load({ page: fakePage({ opens: false }) })).page;
+    assert.equal(blocked.leaveFor(SIGN_IN).prevented, true, 'a blank frame helps nobody');
+    assert.match(blocked.notices[0].children[0], /blocked the sign-in window/);
+});
+
+test('a window that is not needed after all is closed again, and a second click gets a fresh one', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const { page } = await load();
+    page.click();
+    t.mock.timers.tick(14999);
+    assert.equal(page.windows[0].closed, false);
+    t.mock.timers.tick(1);
+    assert.equal(page.windows[0].closed, true);
+
+    page.click();
+    page.click();
+    assert.deepEqual(page.windows.map((w) => w.closed), [true, true, false]);
+    page.leaveFor(SIGN_IN);
+    t.mock.timers.tick(60000);
+    assert.equal(page.windows[2].closed, false, 'a window in use is left alone');
+});
+
+test('when the browser blocks the window, the chat is not told about the click and the frame says so', async () => {
+    const { page } = await load({ page: fakePage({ opens: false }) });
+    const click = page.click();
+    assert.equal(click.stopped && click.prevented, true);
+    assert.equal(page.notices.length, 1);
+    const [text, link] = page.notices[0].children;
+    assert.match(text, /^The browser blocked the sign-in window\./);
+    assert.equal(link.href, `${CHAT}/`);
+    assert.equal(link.target, '_blank');
+    assert.equal(link.rel, 'noopener');
+    assert.equal(link.textContent, 'Open the chat in its own tab');
+
+    page.click();
+    assert.equal(page.notices.length, 1, 'one notice, replaced, not stacked');
+});
+
+test('a browser that cannot keep the frame from leaving gets no window, only the way out', async () => {
+    const { page } = await load({ page: fakePage({ navigation: false }), language: 'pl' });
+    const click = page.click();
+    assert.equal(click.stopped, true);
+    assert.deepEqual(page.did, [], 'no window is opened that could not be used');
+    assert.match(page.notices[0].children[0], /^W tej przeglądarce logowania nie da się pokazać wewnątrz mapy\./);
+    assert.equal(page.notices[0].children[1].textContent, 'Otwórz czat w osobnej karcie');
+});
+
+test('the sign-in window hands its address to the frame that opened it, closes, and the chat never starts in it', async () => {
+    const calls = [];
+    const back = fakePage({ hash: '#state=s1&code=c1', opener: { [RECEIVER]: (from, url) => { calls.push({ from, url }); return true; } } });
+    const { loading, renderers } = await load({ framed: false, page: back, wait: false });
+    const outcome = await Promise.race([loading.then(() => 'started'), new Promise((resolve) => setTimeout(() => resolve('held'), 20))]);
+    assert.equal(outcome, 'held');
+    assert.deepEqual(calls, [{ from: back, url: '/#state=s1&code=c1' }]);
+    assert.deepEqual(back.did, ['close']);
+    assert.equal(back.document.body.textContent, 'Signed in. You can close this window.');
+    assert.equal(renderers.length, 0);
+});
+
+test('any other window at top level starts the chat as usual', async () => {
+    const refuses = { [RECEIVER]: () => false };
+    const elsewhere = new Proxy({}, { get() { throw new Error('another address'); } });
+    for (const page of [
+        fakePage({ hash: '#state=s1&code=c1' }),                                   // signed in in this tab, opened by nobody
+        fakePage({ hash: '#state=s1&code=c1', opener: {} }),                        // opened by a page without the module
+        fakePage({ hash: '#state=s1&code=c1', opener: refuses }),                   // opened by a frame that started no sign-in
+        fakePage({ hash: '#state=s1&code=c1', opener: elsewhere }),                 // opened from another address
+        fakePage({ hash: '#/home', opener: { [RECEIVER]: () => true } })            // not back from a sign-in
+    ]) {
+        await load({ framed: false, page });
+        assert.deepEqual(page.did, []);
+        assert.equal(page.document.body.textContent, '');
+    }
+});
+
+test('nothing of the sign-in help without a configured map address', async () => {
+    const page = fakePage();
+    await load({ config: { map_origins: [] }, page });
+    page.click();
+    assert.equal(page.leaveFor(SIGN_IN).prevented, false);
+    assert.deepEqual(page.did, []);
+    assert.equal(page[RECEIVER], undefined);
+
+    const back = fakePage({ hash: '#state=s1&code=c1', opener: { [RECEIVER]: () => true } });
+    await load({ framed: false, config: null, page: back });
+    assert.deepEqual(back.did, []);
+});
+
+test('the callback is read the way the chat reads it', async () => {
+    const { callbackOf } = (await load()).exports;
+    assert.deepEqual(callbackOf('#state=s1&code=c1'), { code: 'c1', state: 's1' });
+    assert.deepEqual(callbackOf('#code=c%201&state=s1&extra=1'), { code: 'c 1', state: 's1' });
+    for (const hash of ['', '#', '#/login', '#/room/!a:b?code=c1&state=s1', '#state=s1', '#code=c1', '#code=&state=s1', '#error=access_denied&state=s1']) {
+        assert.equal(callbackOf(hash), null, hash);
+    }
 });

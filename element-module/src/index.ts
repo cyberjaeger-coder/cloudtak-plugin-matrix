@@ -5,9 +5,12 @@
  *   the chat is framed in to centre its map there.
  * - The number of rooms with unread notifications is reported to that page, so
  *   it can show a badge and notify while the chat is out of sight.
+ * - Signing in works from inside the frame: the sign-in pages open in a window
+ *   of their own and the frame finishes the sign-in (see signin.ts).
  *
- * It does nothing unless the chat runs inside a frame and config.json names
- * the map's address:
+ * It does nothing unless config.json names the map's address, and then only in
+ * a chat that runs inside a frame, or in the window such a chat opened for its
+ * sign-in:
  *
  *     "modules": ["/modules/map-links/index.js"],
  *     "cloudtak_map_links": { "map_origins": ["https://map.example.org"] }
@@ -24,8 +27,9 @@ import type * as ReactNamespace from 'react';
 import { findPositions } from './positions.ts';
 import type { Position } from './positions.ts';
 import { unreadRooms } from './unread.ts';
+import { callbackOf, handBack, signInByWindow, signInTexts } from './signin.ts';
 
-export { findPositions, unreadRooms };
+export { findPositions, unreadRooms, callbackOf, handBack, signInByWindow, signInTexts };
 
 export const CONFIG_KEY = 'cloudtak_map_links';
 
@@ -76,7 +80,16 @@ class MapLinksModule implements Module {
 
     public async load(): Promise<void> {
         const origins = mapOrigins(this.api.config.get(CONFIG_KEY));
-        if (window.parent === window || origins.length === 0) return;
+        if (origins.length === 0) return;
+
+        const texts = signInTexts(this.api.i18n.language);
+        if (window.parent === window) {
+            // Not framed. If a framed chat opened this window for its sign-in, the frame
+            // finishes it: the chat must not start here, so loading never ends.
+            if (handBack(window, texts)) await new Promise(() => {});
+            return;
+        }
+        signInByWindow(window, texts);
 
         if ((this.api.config.get(CONFIG_KEY) as { report_unread?: unknown }).report_unread !== false) {
             this.reportUnread(origins);
